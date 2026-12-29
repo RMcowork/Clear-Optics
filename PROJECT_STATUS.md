@@ -43,7 +43,8 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 
 ## Current and next
 - Current: all 8 planned subtasks are done, waiting for the owner.
-- Open for the owner: commit and push (`docs/checklist.md` section 7); record the video; submit; run real Claude; AI tools used outside Claude Code.
+- Pushed to GitHub on 2026-12-29 (commit author: GitHub no-reply address). A fresh clone passed 107 tests.
+- Open for the owner: record the video; submit; run real Claude; AI tools used outside Claude Code.
 - Not built, proposed in spec §10 as a pre-pilot step: second Claude check of each sentence.
 - Verified 2026-12-29: API data not used for training without permission, and Claude models take text and images, not audio (platform.claude.com docs). Still unverified: WhatsApp rates (third party), Meta template variables, legal points (course material and a lawyer), price proposal assumptions.
 
@@ -90,5 +91,5 @@ For integration after the pilot. The prototype and spec use exported CSV files.
 - Sources: https://docs.fruxon.com/guides/integrations/comax/ and https://alma-ai.co.il/he/blog/comax-api-integration-guide
 
 ## Repo
-https://github.com/RMcowork/Clear-Optics.git (public). Local `main` has no commits; nothing pushed.
+https://github.com/RMcowork/Clear-Optics.git (public). `main` tracks `origin/main`.
 Local setup: `.git` was initialized without sample hooks because the sandbox blocks them.

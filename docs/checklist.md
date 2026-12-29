@@ -7,7 +7,7 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 | Item | Status | Evidence, and what is missing |
 |---|---|---|
 | Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.0 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
-| GitHub prototype, at least one request end to end | Partial | Request 1 works locally, see [README](../README.md). **Nothing is committed or pushed** |
+| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). Request 1 runs, see [README](../README.md); a fresh clone passed the tests |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
 | Demo video, up to 5 minutes | Open | Script ready in [demo-script.md](demo-script.md) (planned 4:30, not timed aloud); the owner records |
@@ -72,21 +72,20 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 | Validation, error handling, edge-case tests | Done | `tests/`, `data/edge_cases.csv` |
 | No secrets or personal data in the repo | Done | Scan in security-check.md; repeat before pushing |
 
-## 7. Before the first public push (owner's yes needed)
+## 7. First public push (done 2026-12-29, owner approved)
 
-- [ ] Read the list of files that will be committed: `git status --short --untracked-files=all`
-- [ ] No keys, passwords, real data or screenshots of them
-- [ ] No course material or the assignment PDF (they are kept outside this folder)
-- [ ] Decide whether the price proposal (spec §13) should be public
-- [ ] `CLAUDE.md` and `PROJECT_STATUS.md` will be public too
-- [ ] The commit author's email is visible to everyone; use the GitHub no-reply address if that matters
-- [ ] After pushing: clone into a new folder and follow the README
+- [x] Read the list of files that will be committed: `git status --short --untracked-files=all`
+- [x] No keys, passwords, real data or screenshots of them
+- [x] No course material or the assignment PDF (they are kept outside this folder)
+- [x] Decide whether the price proposal (spec §13) should be public
+- [x] `CLAUDE.md` and `PROJECT_STATUS.md` will be public too
+- [x] The commit author's email is visible to everyone; use the GitHub no-reply address if that matters
+- [x] After pushing: cloned into a new folder and ran the tests (the other README steps were not repeated there)
 
 ## 8. Open items
 
 | Item | Who |
 |---|---|
-| Approve commit and push | Owner |
 | Run the real Claude path once | Owner signs in |
 | Choose: second Claude check, or pre-approved sentences | Owner |
 | Read the Hebrew documents and confirm the assumptions | Owner |

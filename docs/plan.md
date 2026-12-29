@@ -93,4 +93,4 @@ Assumes ₪3.2 per dollar, 2,400 marketing and 11,000 service messages, Sonnet 5
 
 ## 8. Public repository
 
-The repo is public and nothing has been pushed. Before the first push, inspect every file: no secrets, no course material, and decide whether the price proposal should be public.
+The repo is public; the first push was on 2026-12-29. Before each push, inspect the files: no secrets, no course material, and decide whether the price proposal should be public.

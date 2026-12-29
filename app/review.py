@@ -4,7 +4,8 @@ The list is saved when it is first opened and stays the same all week, so a
 customer's slot does not move after another message is sent. Every action is
 checked here, on the server; the screen is not trusted.
 
-Sending is simulated: it records the message and nothing leaves the computer.
+Sending is simulated unless a sender is given (R-35, R-43): the message is only
+recorded and nothing leaves the computer.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from app import drafting, eligibility, templates
+from app import drafting, eligibility, templates, whatsapp
 from app.slots import Slot
 
 
@@ -194,8 +195,15 @@ def _change(conn, row, allowed: tuple, **values) -> None:
         raise ActionError("already_handled")
 
 
-def approve(conn, actor: str, store_id: str, item_id: int, seen: str, as_of: date) -> str:
-    """Approve and send one message (simulated). `seen` is the token shown on screen."""
+def approve(conn, actor: str, store_id: str, item_id: int, seen: str, as_of: date,
+            sender=None) -> str:
+    """Approve and send one message. `seen` is the token shown on screen.
+
+    Without a `sender` the send is simulated. In test mode (R-35) the text goes to
+    the tester's phone. In live mode (R-43) a template goes to the customer. A
+    refused send leaves the item pending. An unanswered live send does not: it
+    may have arrived, so it is never offered again.
+    """
     row = _row(conn, store_id, item_id, as_of)
     if row["status"] != "pending":
         raise ActionError("already_handled")
@@ -212,17 +220,44 @@ def approve(conn, actor: str, store_id: str, item_id: int, seen: str, as_of: dat
             log(conn, actor, store_id, row["customer_id"], "send_blocked", blocked)
         raise ActionError("blocked")
 
-    customer = conn.execute("SELECT first_name FROM customers WHERE customer_id = ?",
+    customer = conn.execute("SELECT first_name, phone FROM customers WHERE customer_id = ?",
                             (row["customer_id"],)).fetchone()
-    _, message = templates.render(row["reason"], customer["first_name"], name, row["sentence"],
-                                  _current_slot(conn, row, as_of))
+    variant, params, message = templates.call(row["reason"], customer["first_name"], name,
+                                              row["sentence"], _current_slot(conn, row, as_of))
+    mode = getattr(sender, "mode", "test") if sender else "off"
+    if mode == "live" and customer["phone"].startswith(whatsapp.FICTIONAL_PREFIX):
+        with conn:
+            log(conn, actor, store_id, row["customer_id"], "send_blocked", "fictional_number")
+        raise ActionError("fictional_number")
     if fingerprint(message) != seen:
         raise ActionError("changed")                       # approval is of an exact text
-    with conn:
-        _change(conn, row, ("pending",), status="sent", message=message)
-        conn.execute("INSERT OR IGNORE INTO message_history VALUES (?, ?, 'renewal')",
-                     (row["customer_id"], as_of.isoformat()))
-        log(conn, actor, store_id, row["customer_id"], "approved_and_sent_simulated", message)
+    unanswered = None
+    try:
+        with conn:          # an error inside undoes the status change
+            _change(conn, row, ("pending",), status="sent", message=message)
+            conn.execute("INSERT OR IGNORE INTO message_history VALUES (?, ?, 'renewal')",
+                         (row["customer_id"], as_of.isoformat()))
+            try:
+                if mode == "live":
+                    sender.send(customer["phone"], variant, params)
+                elif sender:
+                    sender.send(message)
+            except whatsapp.SendFailed as failed:
+                if not (mode == "live" and failed.code == "send_unknown"):
+                    raise
+                unanswered = failed
+            if unanswered:
+                log(conn, actor, store_id, row["customer_id"], "send_unknown", unanswered.reason)
+            else:
+                sent_as = {"off": "simulated"}.get(mode, mode)
+                log(conn, actor, store_id, row["customer_id"], f"approved_and_sent_{sent_as}",
+                    message)
+    except whatsapp.SendFailed as failed:
+        with conn:
+            log(conn, actor, store_id, row["customer_id"], "send_failed", failed.reason)
+        raise ActionError(failed.code) from None
+    if unanswered:
+        raise ActionError("send_unknown_live")
     return customer["first_name"]
 
 

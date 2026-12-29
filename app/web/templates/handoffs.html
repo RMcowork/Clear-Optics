@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}פניות לצוות · {{ store_name }}{% endblock %}
+{% block page %}list{% endblock %}
+{% block content %}
+<header>
+  <div>
+    <h1>פניות לצוות</h1>
+    <p class="sub">{{ store_name }}</p>
+  </div>
+</header>
+{% with current='/handoffs' %}{% include "_nav.html" %}{% endwith %}
+
+<p class="notice">כאן פניות מלקוחות ומהשיחה לדוגמה. מהמסך הזה לא נשלחת שום הודעה: אם צריך לענות, שלחו ללקוח בעצמכם.</p>
+
+<p class="counts"><strong>{{ open_count }}</strong> פניות פתוחות</p>
+
+{% if not handoffs %}
+  <p class="card">אין עדיין פניות. פנייה תופיע כאן כשצריך שאדם יחזור ללקוח.</p>
+{% endif %}
+
+{% for status, title in [('open', 'לטיפול'), ('done', 'טופלו')] %}
+{% set group = handoffs|selectattr('status', 'equalto', status)|list %}
+{% if group %}
+<h2 class="group">{{ title }} <span>({{ group|length }})</span></h2>
+<div class="cards">
+{% for handoff in group %}
+<article class="card {{ handoff.status }}" id="handoff-{{ handoff.handoff_id }}">
+  <h3>{{ handoff.reason }}</h3>
+  <p class="meta">
+    {{ handoff.created[:10]|day }} בשעה <bdi dir="ltr">{{ handoff.created[11:16] }}</bdi>
+    {% if handoff.order_id %} · הזמנה <bdi dir="ltr">{{ handoff.order_id }}</bdi>{% endif %}
+  </p>
+  {% if handoff.phone %}<p><a class="call" href="tel:{{ handoff.phone }}">חיוג אל <bdi dir="ltr">{{ handoff.phone }}</bdi></a></p>{% endif %}
+  <p class="detail">{{ handoff.summary }}</p>
+  {% if handoff.status == 'open' %}
+  <form method="post" action="/handoffs/{{ handoff.handoff_id }}/done">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary" type="submit">סימון כטופל</button>
+  </form>
+  {% else %}
+  <p class="state">✓ טופל</p>
+  {% endif %}
+</article>
+{% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

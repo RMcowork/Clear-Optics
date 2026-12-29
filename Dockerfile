@@ -2,8 +2,11 @@
 FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
-COPY requirements.txt .
+COPY requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+# VOICE=1 (in .env) adds speech-to-text. The model is downloaded separately.
+ARG VOICE=0
+RUN if [ "$VOICE" = "1" ]; then pip install --no-cache-dir -r requirements-voice.txt; fi
 COPY . .
 # Only var/ (the database and action log) is writable by the app.
 RUN useradd --create-home app && mkdir -p var && chown app var

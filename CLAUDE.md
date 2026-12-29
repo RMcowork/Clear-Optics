@@ -1,6 +1,6 @@
 # Clear-Optics
 
-Renewal-list prototype for Optica Tzalul (fictional client). Requirements source: `../AIDO-assignment-09.pdf`.
+Prototype of the three requests (renewal list, order status, frame transfers) for Optica Tzalul (fictional client). Requirements source: `../AIDO-assignment-09.pdf`.
 
 Before any change, read `PROJECT_STATUS.md`, `docs/plan.md`, `docs/spec.md` and `qa/business-rules.md`.
 
@@ -12,7 +12,7 @@ Before any change, read `PROJECT_STATUS.md`, `docs/plan.md`, `docs/spec.md` and 
 
 ## Never
 - Use real people's or companies' data.
-- Send a message without a store manager's approval.
+- Start a message to a customer without a store manager's approval. Replies to a customer's own question may be automatic, using only the fixed texts in code (R-46).
 - Send prescription values or phone numbers to a model.
 - Give clinical advice in any output.
 - Publish or push without the owner's yes.

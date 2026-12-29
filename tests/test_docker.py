@@ -1,5 +1,6 @@
 """Checks on the Docker files. They read text, so Docker is not needed."""
 
+import re
 import unittest
 from pathlib import Path
 
@@ -30,6 +31,18 @@ class Docker(unittest.TestCase):
         command = [line for line in lines("Dockerfile") if line.startswith("CMD ")][0]
         self.assertIn('"--as-of", "2026-12-29"', command)
         self.assertNotIn("--real", command)
+
+    def test_settings_and_secrets_come_from_the_environment_only(self):
+        secret = re.compile(r"^(WHATSAPP_\w+|ANTHROPIC_API_KEY|WHISPER_MODEL):")
+        passed = [line for line in lines("compose.yaml") if secret.match(line)]
+        for line in passed:       # taken from .env or the shell, never written here
+            name = line.split(":")[0]
+            self.assertEqual(line, f"{name}: ${{{name}:-}}")
+        template = lines(".env.example")
+        for line in template:
+            self.assertTrue(line.endswith("="), line)
+        self.assertEqual([line.split(":")[0] for line in passed],
+                         [line.rstrip("=") for line in template if line != "VOICE="])
 
 
 if __name__ == "__main__":

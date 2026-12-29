@@ -40,12 +40,23 @@ Trade-off of R-32: a real export with notes inside name fields ("Dana (mother)")
 - Pages escape all text; CSP blocks scripts; form token, strict cookie, store isolation and double-send are tested.
 - Known advisories for the five pinned web packages at api.osv.dev: none on 2026-12-29. Their sub-dependencies were not checked.
 
+## Added later, not reviewed
+
+The check above predates the webhook, the order chat and the transfer agent. Their behaviour is covered by tests (`tests/test_whatsapp.py`, `tests/test_orders.py`, `tests/test_transfers.py`), but no security review was done on them. Known points for request 3:
+
+- With `ANTHROPIC_API_KEY` set, the employee's own words go to Anthropic after phones, dates, values that look like a prescription and names in the customer file are removed. This is pattern matching: another name, or a value written out in words, can pass.
+- Claude returns only model, colour and size, from fixed lists, checked against the catalog. It has no tools and cannot open a task. Daily limit 300 calls.
+- Voice uploads are limited to 5 MB and not kept. The web server receives the whole upload before that limit is applied, and the audio is decoded by third-party libraries (`av`, `faster-whisper`).
+- Message text is not written to the action log.
+- Advisories for `anthropic`, `faster-whisper` and `av` were not checked.
+
 ## Accepted for the demo, required before real data
 
 1. HTTPS and real user accounts (now: a printed 6-digit code per store, sessions in memory). Anyone who can reach the login can lock a store out for a minute.
 2. Encryption of the database file and restricted file access; the audit log can be edited by whoever can open the file.
-3. A retention period and deletion job: lists, drafts and the log, including message text with first names, are kept forever.
+3. A retention period and deletion job: lists, drafts and the log, including message text with first names, are kept forever. So are order-chat handoffs, with a phone number and the customer's own words (added after this check).
 4. A way to delete or export one customer's records on request.
 5. The model provider's data terms (training, retention, region) confirmed in writing.
 6. A lawyer on consent wording, database registration and the security level; an external penetration test.
 7. Meta approval of the templates.
+8. A security review of the webhook, the order chat, the transfer agent and audio upload.

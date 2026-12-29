@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="מסכים">
+  {% for url, label in [('/', 'חידושים'), ('/chat', 'מצב הזמנה'), ('/transfers', 'העברות'), ('/handoffs', 'פניות לצוות')] %}
+  <a href="{{ url }}"{% if url == current %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

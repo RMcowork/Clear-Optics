@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}העברות · {{ store_name }}{% endblock %}
+{% block page %}transfers{% endblock %}
+{% block content %}
+<header>
+  <div>
+    <h1>העברת מסגרות</h1>
+    <p class="sub">{{ store_name }}</p>
+  </div>
+</header>
+{% with current='/transfers' %}{% include "_nav.html" %}{% endwith %}
+
+{# Anything but "claude" is described as no AI, so the page never claims more than it does. #}
+<p class="notice">
+  {% if agent_mode == 'claude' %}Claude עוזר להבין את ההודעות.{% else %}הסוכן עובד לפי כללים קבועים, בלי AI.{% endif %}
+  מכאן לא נשלחת שום הודעה. אל תכתבו ואל תגידו שמות של לקוחות.
+</p>
+
+{% if waiting_count %}
+<p class="flash"><a href="#incoming">מחכות לאישור שלכם: {{ waiting_count }}</a></p>
+{% endif %}
+
+<div class="board">
+<section aria-label="שיחה עם הסוכן">
+  <div class="talk">
+    {% if not chat %}
+    <p class="who reply">הסוכן</p>
+    <p class="bubble reply">איזו מסגרת מחפשים? כתבו או הקליטו דגם, צבע ומידה.</p>
+    {% endif %}
+    {% for line in chat %}
+    <p class="who{% if line.who != 'me' %} reply{% endif %}"{% if loop.last %} id="latest"{% endif %}>{{ 'אתם' if line.who == 'me' else 'הסוכן' }}</p>
+    <p class="bubble detail {{ 'asked' if line.who == 'me' else 'reply' }}">{{ line.text }}</p>
+    {% endfor %}
+  </div>
+
+  {% if result and result.frame_id %}
+  <div class="card">
+    <h2>{{ result.frame_label }}</h2>
+    {% if result.branches %}
+    <p class="meta">מאיזה סניף להביא? הקרוב ביותר ראשון. הכמות לפי המלאי הרשום, והסניף יאשר שהמסגרת על המדף.</p>
+    {% for branch in result.branches %}
+    <form method="post" action="/transfers/create#outgoing">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="frame_id" value="{{ result.frame_id }}">
+      <input type="hidden" name="from_store" value="{{ branch.store_id }}">
+      <button class="choice" type="submit">
+        <strong>{{ branch.name }}</strong>
+        <span class="meta">במלאי: {{ branch.qty }}. פתיחת משימה</span>
+      </button>
+    </form>
+    {% endfor %}
+    {% else %}
+    <p class="flash error">לפי המלאי הרשום, המסגרת לא נמצאת באף סניף אחר.</p>
+    {% endif %}
+  </div>
+  {% elif result and result.candidates %}
+  <form method="post" action="/transfers#latest" class="card quick">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2>איזו מסגרת בדיוק?</h2>
+    {% for candidate in result.candidates %}
+    <button type="submit" name="message" value="{{ candidate.label }}">{{ candidate.label }}</button>
+    {% endfor %}
+  </form>
+  {% endif %}
+
+  <form method="post" action="/transfers#latest" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if message %}<p class="notice" role="status">בדקו את הנוסח, תקנו אם צריך, ושלחו.</p>{% endif %}
+    <label for="message">הודעה לסוכן</label>
+    <textarea id="message" name="message" rows="3" maxlength="500" required>{{ message }}</textarea>
+    <button class="primary" type="submit">שליחה</button>
+
+    {# After the text box on purpose: the last "message" value in a form wins. #}
+    {% if samples %}
+    <details>
+      <summary>הודעות לדוגמה</summary>
+      <div class="quick">
+        {% for sample in samples %}
+        <button type="submit" name="message" value="{{ sample.text }}" formnovalidate>{{ sample.text }}</button>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </form>
+
+  {% if voice_available %}
+  <form method="post" action="/transfers/voice#latest" enctype="multipart/form-data" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="audio">או העלאת הודעה קולית</label>
+    <input id="audio" name="audio" type="file" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav" required>
+    <p class="meta">התמלול יופיע בתיבה למעלה, לבדיקה לפני השליחה. זה יכול לקחת כמה שניות. עד 5MB.</p>
+    <button type="submit">תמלול ההקלטה</button>
+  </form>
+  {% else %}
+  <p class="meta">תמלול הקלטות לא זמין כרגע. אפשר להכתיב בעזרת המיקרופון שבמקלדת.</p>
+  {% endif %}
+
+  {% if chat %}
+  <form method="post" action="/transfers/reset">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="link" type="submit">התחלת שיחה חדשה</button>
+  </form>
+  {% endif %}
+</section>
+
+<section aria-label="משימות העברה">
+
+{% macro task(item, csrf, ours) %}
+<article class="card {{ 'done' if item.status != 'waiting' }}" id="transfer-{{ item.transfer_id }}">
+  <h3>{{ item.frame_label }}</h3>
+  <p class="meta">{{ 'הסניף ששולח: ' if ours else 'הסניף המבקש: ' }}{{ item.other_store }}</p>
+  <p class="meta">{{ item.created[:10]|day }} בשעה <bdi dir="ltr">{{ item.created[11:16] }}</bdi></p>
+  <p class="state">{{ item.status_label }}</p>
+
+  {% if not ours and item.status == 'waiting' %}
+  <p class="meta">בדקו במדף לפני שמאשרים.</p>
+  <div class="actions">
+    <form method="post" action="/transfers/{{ item.transfer_id }}/confirm">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="primary" type="submit">יש, על המדף</button>
+    </form>
+    <form method="post" action="/transfers/{{ item.transfer_id }}/missing">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">אין על המדף</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if ours and item.status == 'not_found' %}
+    {% if item.next_store %}
+    <form method="post" action="/transfers/create#outgoing">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="frame_id" value="{{ item.frame_id }}">
+      <input type="hidden" name="from_store" value="{{ item.next_store.store_id }}">
+      <button class="primary" type="submit">לבקש מהסניף הבא: {{ item.next_store.name }}</button>
+    </form>
+    {% else %}
+    <p class="meta">אין עוד סניף עם המסגרת הזו במלאי.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if item.share_url and item.share_url.startswith('https://') %}
+  <p><a class="call" href="{{ item.share_url }}" target="_blank" rel="noopener noreferrer">פתיחה ב-WhatsApp עם טקסט מוכן</a></p>
+  {% endif %}
+</article>
+{% endmacro %}
+
+<h2 class="group" id="incoming">מבקשים מאיתנו <span>({{ incoming|length }})</span></h2>
+{% if incoming %}
+<div class="cards">{% for item in incoming %}{{ task(item, csrf, false) }}{% endfor %}</div>
+{% else %}
+<p class="card">אין בקשות מסניפים אחרים.</p>
+{% endif %}
+
+<h2 class="group" id="outgoing">ביקשנו מסניפים אחרים <span>({{ outgoing|length }})</span></h2>
+{% if outgoing %}
+<div class="cards">{% for item in outgoing %}{{ task(item, csrf, true) }}{% endfor %}</div>
+{% else %}
+<p class="card">עדיין לא ביקשתם מסגרת. כתבו לסוכן ובחרו סניף.</p>
+{% endif %}
+</section>
+</div>
+{% endblock %}

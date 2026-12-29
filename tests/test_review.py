@@ -116,7 +116,7 @@ class Approving(ReviewTest):
         changes = [
             "UPDATE customers SET consent = 'no' WHERE customer_id = ?",
             "INSERT INTO unsubscribes VALUES (?, '2026-12-29')",
-            "INSERT INTO lab_orders VALUES ('O-x', ?, 'S01', '2026-12-29', 'x', '2027-01-07')",
+            "INSERT INTO lab_orders VALUES ('O-x', ?, 'S01', '2026-12-29', 'x', '2027-01-07', '2026-12-29')",
             "INSERT INTO message_history VALUES (?, '2026-12-01', 'renewal')",
         ]
         for item, sql in zip(self.items(), changes):

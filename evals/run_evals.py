@@ -1,10 +1,12 @@
-"""Evaluate the drafting checks, and grade drafts from a model.
+"""Evaluate the drafting checks, grade drafts, and score the transfer agent.
 
     python3 evals/run_evals.py                     # the checks against evals/cases.json
     python3 evals/run_evals.py --holdout           # sentences never used for tuning
     python3 evals/run_evals.py --record "note"     # also append the score to history.csv
     python3 evals/run_evals.py --generate          # grade drafts, simulated model
     python3 evals/run_evals.py --generate --real   # grade real Claude drafts (costs money)
+    python3 evals/run_evals.py --transfers         # the 30 transfer messages, fixed rules
+    python3 evals/run_evals.py --transfers --real  # the same with Claude (costs money)
 
 Exit code 1 if any case outside the known gaps fails.
 """
@@ -21,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import db, drafting, eligibility, importer  # noqa: E402
+from app import db, drafting, eligibility, importer, transfers  # noqa: E402
 
 EVALS = ROOT / "evals"
 STORE = "אופטיקה צלול, סניף חיפה"
@@ -86,6 +88,39 @@ def grade_generation(adapter, inputs: list) -> dict:
     return result
 
 
+def score_transfers(claude=None) -> dict:
+    """Each of data/transfer_messages.csv on its own, with no earlier chat.
+
+    wrong: a frame that is not the expected one, or a frame where the agent
+    should have asked. asked: a question where the message was enough, or a
+    question about the wrong thing.
+    """
+    conn = db.connect(":memory:")
+    try:
+        importer.import_data(conn, ROOT / "data", AS_OF)
+        catalog = transfers.Catalog.load(conn)
+        with (ROOT / "data" / "transfer_messages.csv").open(encoding="utf-8-sig") as handle:
+            rows = list(csv.DictReader(handle))
+        result = {"cases": len(rows), "correct": 0, "wrong": [], "asked": [], "no_claude": 0}
+        labels = {"size": "מידה", "color": "צבע", "model": "דגם"}
+        for row in rows:
+            request, _, source = transfers.understand(conn, row["text"], transfers.Request(),
+                                                      catalog, claude)
+            result["no_claude"] += source == "fallback"
+            found = transfers.result(conn, row["store_id"], request, catalog)
+            got = found["frame_id"] if found else ""
+            expected = row["expected_frame_id"]
+            right = (got == expected if expected else
+                     not got and labels[row["expected_missing"]] in request.missing())
+            if right:
+                result["correct"] += 1
+            else:
+                result["wrong" if got else "asked"].append((row["message_id"], row["text"], got))
+    finally:
+        conn.close()
+    return result
+
+
 def record(suite: str, model: str, cases: int, passed: int, unsafe: int, false_block: int,
            note: str) -> None:
     path = EVALS / "history.csv"
@@ -102,10 +137,32 @@ def record(suite: str, model: str, cases: int, passed: int, unsafe: int, false_b
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the evals.")
     parser.add_argument("--generate", action="store_true", help="grade drafts from a model")
-    parser.add_argument("--real", action="store_true", help="use Claude (with --generate)")
+    parser.add_argument("--real", action="store_true",
+                        help="use Claude (with --generate or --transfers)")
+    parser.add_argument("--transfers", action="store_true", help="score the transfer messages")
     parser.add_argument("--holdout", action="store_true", help="score holdout.json")
     parser.add_argument("--record", default="", metavar="NOTE", help="append to history.csv")
     args = parser.parse_args(argv)
+
+    if args.transfers:
+        try:
+            claude = transfers.ClaudeParser() if args.real else None
+        except ImportError:
+            print("Install the SDK first: pip install anthropic", file=sys.stderr)
+            return 1
+        result = score_transfers(claude)
+        for label in ("wrong", "asked"):
+            for message_id, text, got in result[label]:
+                print(f"  {label:<6}{message_id} {got} {text}")
+        model = claude.model if claude else "rules"
+        print(f"transfers ({model}): {result['correct']}/{result['cases']} correct; "
+              f"{len(result['wrong'])} wrong frame, {len(result['asked'])} asked needlessly")
+        if result["no_claude"]:
+            print(f"{result['no_claude']} messages were read by rules: Claude did not answer.")
+        if args.record:
+            record("transfers", model, result["cases"], result["correct"], len(result["wrong"]),
+                   len(result["asked"]), args.record)
+        return 1 if result["wrong"] or result["asked"] or result["no_claude"] else 0
 
     if args.generate:
         try:

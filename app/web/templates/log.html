@@ -5,18 +5,37 @@
 <header>
   <div>
     <h1>יומן פעולות</h1>
-    <p class="sub">{{ store_name }} · <a href="/">חזרה לרשימה</a></p>
+    <p class="sub">{{ store_name }}</p>
   </div>
 </header>
-{% if not entries %}<p class="card">עדיין אין פעולות.</p>{% endif %}
+{% with current='' %}{% include "_nav.html" %}{% endwith %}
+{% if not entries %}<p class="card">עדיין אין פעולות. כל אישור, דילוג ועריכה יופיעו כאן.</p>{% endif %}
+
+{% set people = {'system': 'המערכת', 'order-assistant': 'עוזר מצב ההזמנה'} %}
+{% set last = namespace(day='') %}
 {% for entry in entries %}
-<article class="card">
-  <div class="row">
-    <h2>{{ actions.get(entry.action, entry.action) }}</h2>
-    <span class="meta"><bdi dir="ltr">{{ entry.at.replace('T', ' ') }}</bdi></span>
-  </div>
-  <p class="meta">{{ entry.actor }}{% if entry.first_name %} · {{ entry.first_name }} {{ entry.last_name }}{% endif %}</p>
-  {% if entry.detail %}<p class="detail">{{ details.get(entry.detail, entry.detail) }}</p>{% endif %}
-</article>
+  {% if entry.at[:10] != last.day %}
+    {% if last.day %}</ol>{% endif %}
+    {% set last.day = entry.at[:10] %}
+    <h2 class="group">{{ last.day|day }}</h2>
+    <ol class="log card">
+  {% endif %}
+  <li>
+    <bdi class="meta" dir="ltr">{{ entry.at[11:16] }}</bdi>
+    <div>
+      <strong>{{ actions.get(entry.action, entry.action) }}</strong>
+      <p class="meta">{{ 'מנהלת הסניף' if entry.actor.startswith('manager-') else people.get(entry.actor, entry.actor) }}{% if entry.first_name %}, לקוח: {{ entry.first_name }} {{ entry.last_name }}{% endif %}</p>
+      {% if entry.detail %}
+        {% set text = details.get(entry.detail, entry.detail) %}
+        {# A whole message is long: keep it one tap away. #}
+        {% if text|length > 60 or '\n' in text %}
+          <details><summary>הנוסח</summary><p class="detail">{{ text }}</p></details>
+        {% else %}
+          <p class="detail">{{ text }}</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </li>
 {% endfor %}
+{% if last.day %}</ol>{% endif %}
 {% endblock %}

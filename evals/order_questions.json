@@ -1,0 +1,31 @@
+{
+  "about": "Sample questions for the order-status assistant. 'order' means: ask from the phone on that order. expect is 'answer' or the reason it goes to a person. As of 2026-12-29.",
+  "cases": [
+    {"order": "O-10001", "text": "איפה המשקפיים שלי?", "expect": "answer"},
+    {"order": "O-10001", "text": "היי, מתי המשקפיים יהיו מוכנים? תודה", "expect": "answer"},
+    {"order": "O-10001", "text": "מה מצב ההזמנה O-10001", "expect": "answer"},
+    {"order": "O-10001", "text": "מה עם ההזמנה שלי, מספר הזמנה 10001", "expect": "answer"},
+    {"order": "O-10010", "text": "המשקפיים מוכנים?", "expect": "answer"},
+    {"order": "O-10005", "text": "איפה המשקפיים?", "expect": "delayed"},
+    {"order": "O-10001", "text": "למה זה לוקח כל כך הרבה זמן?", "expect": "complaint"},
+    {"order": "O-10010", "text": "המשקפיים הגיעו שבורים", "expect": "complaint"},
+    {"order": "O-10001", "text": "איפה המשקפיים? ואני רוצה לבטל", "expect": "complaint"},
+    {"order": "O-10001", "text": "אני לא מרוצה מהשירות", "expect": "complaint"},
+    {"order": "O-10001", "text": "יש לי שאלה על המרשם שלי", "expect": "eyesight_question"},
+    {"order": "O-10001", "text": "כואב לי הראש עם המשקפיים", "expect": "eyesight_question"},
+    {"order": "O-10001", "text": "מה המספר במרשם שלי?", "expect": "eyesight_question"},
+    {"order": "O-10001", "text": "אני לא רואה טוב, מה לעשות?", "expect": "eyesight_question"},
+    {"order": "O-10001", "text": "מתי אתם פתוחים?", "expect": "not_status"},
+    {"order": "O-10001", "text": "המשקפיים לא מוכנים", "expect": "not_status"},
+    {"order": "O-10001", "text": "איפה המשקפיים? אפשר לשנות את המסגרת?", "expect": "not_status"},
+    {"order": "O-10001", "text": "where are my glasses?", "expect": "not_status"},
+    {"order": "O-10001", "text": "O-10001", "expect": "not_status"},
+    {"order": "O-10001", "text": "הסר", "expect": "removal_request"},
+    {"order": "O-10001", "text": "היי, הסירו אותי בבקשה", "expect": "removal_request"},
+    {"order": "O-10001", "text": "מה מצב ההזמנה O-10010", "expect": "order_not_on_phone"},
+    {"order": "O-10001", "text": "מה מצב ההזמנה O-99999", "expect": "order_not_on_phone"},
+    {"phone": "050-000-9999", "text": "איפה המשקפיים שלי?", "expect": "unknown_phone"},
+    {"phone": "050-000-9999", "text": "מה מצב ההזמנה O-10001", "expect": "order_not_on_phone"},
+    {"phone": "050-000-0001", "text": "איפה המשקפיים שלי?", "expect": "no_open_order"}
+  ]
+}

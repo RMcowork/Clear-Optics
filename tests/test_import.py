@@ -50,7 +50,7 @@ class CleanData(ImportTest):
             self.assertEqual(result.rows_in, result.loaded + len(result.rejected), name)
             self.assertEqual(result.rejected, [], name)
         for table, expected in [("customers", 150), ("lab_orders", 60), ("frames", 120),
-                                ("stores", 5), ("unsubscribes", 5), ("message_history", 11)]:
+                                ("stores", 5), ("unsubscribes", 5), ("inventory", 600), ("message_history", 11)]:
             self.assertEqual(self.one(f"SELECT COUNT(*) FROM {table}"), expected, table)
         self.assertEqual(self.conn.execute("PRAGMA foreign_key_check").fetchall(), [])
 

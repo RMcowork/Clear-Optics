@@ -1,9 +1,29 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VOICE: ${VOICE:-0}
     ports:
       # This computer only: there is no HTTPS.
       - "127.0.0.1:${PORT:-8000}:8000"
+    environment:
+      # From .env or the shell. All empty: sending is simulated.
+      WHATSAPP_MODE: ${WHATSAPP_MODE:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TEST_RECIPIENT: ${WHATSAPP_TEST_RECIPIENT:-}
+      WHATSAPP_BUSINESS_ACCOUNT_ID: ${WHATSAPP_BUSINESS_ACCOUNT_ID:-}
+      WHATSAPP_TEMPLATE_GLASSES: ${WHATSAPP_TEMPLATE_GLASSES:-}
+      WHATSAPP_TEMPLATE_LENSES: ${WHATSAPP_TEMPLATE_LENSES:-}
+      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_FALLBACK_STORE: ${WHATSAPP_FALLBACK_STORE:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
+      # Transfer agent: a key turns Claude on (billed). Empty: fixed rules.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WHISPER_MODEL: ${WHISPER_MODEL:-}
     volumes:
       - var:/srv/var
 

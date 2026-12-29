@@ -8,7 +8,7 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 ## Completed
 - Phase 1 analysis and plan: `docs/plan.md`
 - Specification in Hebrew: `docs/spec.md` (draft 0.1 then; 1.0 since subtask 8)
-- Business rules R-01 to R-34: `qa/business-rules.md`
+- Business rules R-01 to R-53: `qa/business-rules.md`
 
 - Plan approved by the owner: renewal list is the prototype.
 - Subtask 1, synthetic data: `scripts/generate_data.py`, `data/` (see `data/README.md`), `tests/test_data.py`, `tests/fixtures/customers_bad_rows.csv`.
@@ -40,20 +40,27 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 - `/graphify` knowledge graph built in `graphify-out/` (ignored by git and Docker; it holds local paths).
 
 - `ensure_list` computes the weekly list once, so left-out counts match the cards even if a removal arrives during drafting (owner's request, 2026-12-29). 107 tests pass on the Mac; not rerun in Docker.
+- WhatsApp with official credentials (owner's request, 2026-12-29, R-35, R-42 to R-46): settings in `.env` only, read by `docker compose up --build` and by Python; `WHATSAPP_MODE` off (default), test or live (approved templates, checked with Meta at start-up, `docs/whatsapp-templates.md`); webhook at `/webhook/whatsapp`, off unless configured. `compose.whatsapp.yaml` and `--whatsapp-test` are gone. A customer's own message is answered automatically with the fixed texts listed in README (R-46; test mode: test phone only; off: nothing). Basis: the assignment requires approval for proactive outreach only, and request 2 answers on WhatsApp; `CLAUDE.md` still says no message without approval (wording to be settled with the owner). The lab file is not refreshed after the first import. **Never run with real Meta credentials**; templates not submitted. Checked 2026-12-29 in a throwaway Docker copy with made-up values: empty settings give the simulated app and no webhook; test mode plus webhook verified the challenge, a signed message made one handoff (the repeat none), a bad signature got 403; incomplete live settings and a refused token (HTTP 401, code 190) stopped start-up. The automatic replies were added after that check and were not run in Docker. 182 tests pass on the Mac. An earlier Docker check of test mode reached Meta with a made-up token (HTTP 401, code 190). Not committed. `docs/security-check.md` predates this.
+- Request 2 back end (owner's request, 2026-12-29, R-36 to R-41): `app/orders.py`, routes `/chat` and `/handoffs` in `app/main.py`, table `handoffs`, column `lab_orders.last_update` (added to older databases at start-up), `tests/test_orders.py`, `evals/order_questions.json`. Rules only, simulated chat. 147 tests pass on the Mac and in a throwaway Docker copy, where login, chat, handoff and mark-done were tried over HTTP (not in a browser). `.dockerignore` now lets `.env.example` into the image, which a test needs. Not committed. Open: no age limit on an old lab file; handoffs are never deleted; `docs/demo-script.md` covers request 1 only.
+- Request 2 front end (2026-12-29): `chat.html`, `handoffs.html`, `_nav.html` (tabs on the three screens), styles, five tests in `tests/test_web.py`. 147 tests pass on the Mac. Checked in a temporary Docker copy in the built-in browser at 375px and 1280px: complaint, status answer, staff list; "handled" button covered by tests only. Not on a real phone. Not committed.
+- WhatsApp mode wording, front end (2026-12-29): in `live` mode the list page shows a header badge, a red warning and a red "approve and send to the customer" button; staff-cases and chat notices reworded. 174 tests pass on the Mac. Live screens checked at 375px and 1280px in a temporary Docker copy with a fake sender; nothing reached Meta. Open: one tap sends, with no second confirmation; a staff case does not show whether it came from a customer or the sample chat.
+- Design pass, front end (owner's request, 2026-12-29): glasses mark and a weekly progress bar in the header, handled cards fold their message, action log grouped by day with Hebrew names, tap-to-call on staff cases, stronger focus ring and no faded cards. 183 tests pass on the Mac. List, login and log checked at 375px; staff cases and chat later at 1280px and 320px, in temporary Docker copies.
+- Request 3, transfer agent back end (owner's request "build text and whisper voice also", 2026-12-29, R-47 to R-53): `app/transfers.py`, `app/voice.py`, `app/settings.py`, routes `/transfers...` in `app/main.py`, tables `inventory` (filled into older databases at start-up) and `transfers`, `tests/test_transfers.py`, `evals/run_evals.py --transfers`. Claude (`claude-sonnet-5-6`) only if `ANTHROPIC_API_KEY` is set, else fixed rules. **No real Claude call.** Voice: the owner installed faster-whisper and `small`; every recording failed because av 19 rejects an argument faster-whisper 1.2.1 passes, so `requirements-voice.txt` now pins `av<19` (the front-end session saw av 18.1.1 transcribe a computer-made Hebrew voice; not rerun after the pin) and number words are read as digits. Rules score 30/30 on the sample messages, which were read before writing them, so not a held-out score. 223 tests pass on the Mac (221 earlier in a throwaway Docker copy), where the flow was tried over HTTP and the SDK's request was checked against a local stand-in. The page was not checked in a browser by the back-end session. Not committed. `docs/security-check.md` predates this.
+- Request 3, transfer agent front end (2026-12-29): `transfers.html` (internal chat, voice-note upload, branch choice, tasks in both directions) and a fourth tab; two tests in `tests/test_web.py`. 221 tests pass on the Mac. Checked in the browser in a temporary Docker copy with a **fake transcriber** and rules mode: request, pick, task, the sending branch's "not there", next-branch offer and transcript prefill at 375px; layout at 1280px and 320px. Not checked: real Whisper, Claude mode, "on the shelf" in the browser (covered by tests), a real phone's file picker or recorder, opening the WhatsApp link.
 
 ## Current and next
-- Current: all 8 planned subtasks are done, waiting for the owner.
+- Current: the 8 planned subtasks, then requests 2 and 3, WhatsApp test/live modes and voice notes are built. **Everything after commit 2136176 is uncommitted and not on GitHub.** Documents updated for all three requests on 2026-12-29 (spec 1.1, demo script, checklist).
 - Pushed to GitHub on 2026-12-29 (commit author: GitHub no-reply address). A fresh clone passed 107 tests.
-- Open for the owner: record the video; submit; run real Claude; AI tools used outside Claude Code.
+- Open for the owner: say yes to commit and push; record the video; submit; verify real Claude; try a real voice note; AI tools used outside Claude Code.
 - Not built, proposed in spec §10 as a pre-pilot step: second Claude check of each sentence.
 - Verified 2026-12-29: API data not used for training without permission, and Claude models take text and images, not audio (platform.claude.com docs). Still unverified: WhatsApp rates (third party), Meta template variables, legal points (course material and a lawyer), price proposal assumptions.
 
 ## Notes for later subtasks
 - Sources: the assignment PDF alone defines what to deliver. Course files are a guide to good practice and to the spec's structure; do not copy their examples or templates into documents.
-- The real Claude adapter has only run against a stand-in client: the `anthropic` package is not installed and there is no sign-in. Run it for real: `python3 evals/run_evals.py --generate --real`.
+- Claude has not been verified against the real service: tests use a stand-in client. The owner added a key to `.env` for the Docker app (billed per transfer message). Run the drafting eval for real: `python3 evals/run_evals.py --generate --real`.
 - It uses server-side refusal fallbacks (`fallbacks="default"`); model from `CLEAR_OPTICS_MODEL`, default `claude-sonnet-5-6`.
 - Source tables are replaced on each import; all other tables are kept (no foreign key to customers).
-- Not imported, not needed for renewals: `inventory.csv`, `transfer_messages.csv`, prescription columns (R-29).
+- Not imported: `transfer_messages.csv` (used by the transfer eval and tests), prescription columns (R-29).
 - Sample data gives 4 to 9 customers per store, so the cap of 40 is only exercised by tests.
 
 ## Known limitations
@@ -70,6 +77,7 @@ Python 3.10+ (tested on 3.13.5). The screen needs `pip install -r requirements.t
     python3 -m app.eligibility --as-of 2026-12-29
     python3 -m app.drafting --as-of 2026-12-29 --store S01          # add --real to call Claude
     python3 -m app.main --as-of 2026-12-29                             # manager screen, port 8000
+    # WhatsApp: fill .env (see .env.example); app.main and docker compose both read it
     python3 -m unittest discover -s tests -v
     python3 evals/run_evals.py            # add --holdout for the untuned set
 
@@ -80,7 +88,7 @@ Tests use `unittest`; `test_web.py` calls the app directly (no server, no extra 
 In Claude Code, the sandbox blocks opening a port, and macOS blocks the preview server from Documents.
 
 ## Known issues and remaining deliverables
-- To verify: WhatsApp rates and template-variable limits on Meta's own pages; privacy level with a lawyer.
+- To verify: WhatsApp rates on Meta's own pages; privacy level with a lawyer.
 - Remaining: video (owner), push, submission.
 
 ## Comax research (2026-12-29, third-party pages only, unverified)

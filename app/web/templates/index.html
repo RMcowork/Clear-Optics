@@ -2,28 +2,38 @@
 {% block title %}{{ store_name }} · חידושים{% endblock %}
 {% block page %}list{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>{{ store_name }}</h1>
-    <p class="sub">חידושים לשבוע {{ week_start|day }} עד {{ week_end|day }}</p>
+{# Anything but "off" or "test" is shown as live: never claim by mistake that nothing is sent. #}
+{% set live = whatsapp_mode not in ('off', 'test') %}
+<header class="week{% if live %} live{% endif %}">
+  <div class="row">
+    <div>
+      {% include "_mark.html" %}
+      <h1>{{ store_name }}</h1>
+      <p class="sub">חידושים לשבוע {{ week_start|day }} עד {{ week_end|day }}</p>
+      {% if live %}<p class="live-tag">שליחה אמיתית ללקוחות</p>{% endif %}
+    </div>
+    <form method="post" action="/logout"><button class="link" type="submit">יציאה</button></form>
   </div>
-  <form method="post" action="/logout"><button class="link" type="submit">יציאה</button></form>
+  {% if items %}
+  <div class="row">
+    <p>{% if counts['pending'] %}נשארו <strong>{{ counts['pending'] }}</strong> מתוך {{ items|length }}{% else %}<strong>סיימתם את הרשימה של השבוע</strong>{% endif %}</p>
+    <p class="sub">נשלחו {{ counts['sent'] }}, דולגו {{ counts['skipped'] }}</p>
+  </div>
+  <progress max="{{ items|length }}" value="{{ items|length - counts['pending'] }}" aria-label="כמה מהרשימה טופל"></progress>
+  {% endif %}
 </header>
+{% with current='/' %}{% include "_nav.html" %}{% endwith %}
 
-<p class="notice">
-  הדגמה: שום הודעה לא נשלחת באמת.
+<p class="notice{% if live %} live{% endif %}">
+  {% if live %}<strong>זו לא הדגמה.</strong> אישור שולח הודעת WhatsApp אמיתית לטלפון של הלקוח, ואי אפשר לבטל.
+  {% elif whatsapp_mode == 'test' %}<strong>מצב בדיקה:</strong> כל הודעה שתאשרו נשלחת ב-WhatsApp לטלפון הבדיקה בלבד, לא ללקוח.
+  {% else %}הדגמה: שום הודעה לא נשלחת באמת.{% endif %}
   {% if not approved_by_meta %}התבניות עדיין לא אושרו ב-Meta.{% endif %}
   {% if simulated_model %}המשפטים האישיים מדומים (ללא AI).{% else %}המשפטים האישיים נוסחו על ידי Claude.{% endif %}
 </p>
 
 {% if done %}<p class="flash" role="status">{{ done }}</p>{% endif %}
 {% if error and not typed %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
-
-<p class="counts">
-  <strong>{{ counts['pending'] }}</strong> ממתינים ·
-  <strong>{{ counts['sent'] }}</strong> נשלחו ·
-  <strong>{{ counts['skipped'] }}</strong> דולגו
-</p>
 
 {% if not items %}
   <p class="card">אין השבוע לקוחות לפנות אליהם. הרשימה הבאה תיבנה ביום ראשון.</p>
@@ -38,26 +48,30 @@
 {% for item in group %}
 <article class="card {{ item.status }}" id="item-{{ item.item_id }}">
   <div class="row">
-    <h3>{{ item.first_name }} {{ item.last_name }}</h3>
-    <span class="chip">{{ reasons[item.reason] }}</span>
+    <h3 id="name-{{ item.item_id }}">{{ item.first_name }} {{ item.last_name }}</h3>
+    {% if item.masked_phone %}<bdi class="meta" dir="ltr">{{ item.masked_phone }}</bdi>{% endif %}
   </div>
   <p class="meta">
     {% if item.reason == 'lenses' %}מלאי העדשות {{ 'נגמר' if item.due_date < today else 'ייגמר' }} בסביבות {{ item.due_date|day }}
     {% else %}בדיקה אחרונה: {{ item.due_date|day }}{% endif %}
-    {% if item.masked_phone %} · <bdi dir="ltr">{{ item.masked_phone }}</bdi>{% endif %}
   </p>
   <p class="meta consent">{% if item.consent_date %}✓ הסכמה לדיוור מתאריך {{ item.consent_date|day }}{% endif %}</p>
 
-  <p class="bubble">{{ item.message }}</p>
+  {# A handled card keeps its message one tap away, so the waiting ones stay close. #}
+  {% if item.status == 'pending' %}
+    <p class="bubble">{{ item.message }}</p>
+  {% else %}
+    <details><summary>ההודעה</summary><p class="bubble">{{ item.message }}</p></details>
+  {% endif %}
 
   {% if item.unsubscribed %}<p class="state">ביקש הסרה</p>{% endif %}
   {% if item.status == 'sent' %}
-    <p class="state">✓ נשלחה (הדמיה)</p>
+    <p class="state">{% if whatsapp_mode == 'off' %}✓ נשלחה (הדמיה){% else %}✓ אושרה. איך נשלחה: ביומן הפעולות{% endif %}</p>
   {% elif item.status == 'skipped' %}
     <p class="state">דולג השבוע</p>
     <form method="post" action="/items/{{ item.item_id }}/restore">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit">החזרה לרשימה</button>
+      <button type="submit" aria-describedby="name-{{ item.item_id }}">החזרה לרשימה</button>
     </form>
   {% elif item.status == 'pending' %}
     {% if item.blocked %}
@@ -68,14 +82,18 @@
       <form method="post" action="/items/{{ item.item_id }}/approve">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="seen" value="{{ item.token }}">
-        <button class="primary" type="submit">אישור ושליחה</button>
+        <button class="primary{% if live %} live{% endif %}" type="submit" aria-describedby="name-{{ item.item_id }}">אישור ושליחה{% if live %} ללקוח{% endif %}</button>
       </form>
       {% endif %}
       <form method="post" action="/items/{{ item.item_id }}/skip">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit">דילוג</button>
+        <button type="submit" aria-describedby="name-{{ item.item_id }}">דילוג</button>
       </form>
     </div>
+  {% endif %}
+
+  <div class="more">
+  {% if item.status == 'pending' %}
     <details {% if item.item_id in typed %}open{% endif %}>
       <summary>עריכת המשפט האישי</summary>
       <form method="post" action="/items/{{ item.item_id }}/edit#item-{{ item.item_id }}">
@@ -98,6 +116,7 @@
     </form>
   </details>
   {% endif %}
+  </div>
 </article>
 {% endfor %}
 </div>

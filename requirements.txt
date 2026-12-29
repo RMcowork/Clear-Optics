@@ -4,5 +4,6 @@ starlette==1.11.2
 uvicorn==0.58.0
 Jinja2==3.1.6
 python-multipart==0.0.37
-# Only for --real (drafts from Claude):
-# anthropic
+# Claude: the transfer agent when ANTHROPIC_API_KEY is set, and --real drafts.
+# Run only against a local stand-in, never the real service.
+anthropic==2.25.0

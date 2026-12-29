@@ -5,6 +5,8 @@
 var
 **/.env
 **/.env.*
+# The template holds no values; the tests read it.
+!.env.example
 **/*.db
 **/*.pem
 **/*.key

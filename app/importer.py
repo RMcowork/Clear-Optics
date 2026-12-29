@@ -14,7 +14,7 @@ import re
 import sys
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from app import db
@@ -99,6 +99,19 @@ def frame_row(row, ctx):
             number(row, "size", 30, 70), number(row, "price_ils", 1, 100000))
 
 
+def file_time(path: Path) -> str:
+    """When a stock file was written: later transfer tasks are not in its figures."""
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+    except FileNotFoundError:
+        return ""           # read_rows reports the missing file
+
+
+def inventory_row(row, ctx):
+    return (known(row, "frame_id", ctx["frames"]), known(row, "store_id", ctx["stores"]),
+            number(row, "quantity", 0, 1000), ctx["stock_time"])
+
+
 def customer_row(row, ctx):
     customer_id = text(row, "customer_id")
     phone = PHONE.match(text(row, "phone"))
@@ -129,7 +142,8 @@ def order_row(row, ctx):
         raise Reject("expected_date is before order_date")
     # The stage is the lab's own wording, so any non-empty value is accepted.
     return (text(row, "order_id"), known(row, "customer_id", ctx["customers"]),
-            known(row, "store_id", ctx["stores"]), ordered, text(row, "stage"), expected)
+            known(row, "store_id", ctx["stores"]), ordered, text(row, "stage"), expected,
+            day(row, "last_update", ctx["as_of"]))
 
 
 def slot_row(row, ctx):
@@ -157,6 +171,7 @@ class Source:
     columns: tuple        # required CSV columns
     parse: object
     block_reason: str = ""  # set when a bad row must still block contact (R-28)
+    key_length: int = 1     # how many first columns identify a row
 
     @property
     def is_source_table(self) -> bool:
@@ -167,6 +182,8 @@ SOURCES = [
     Source("stores.csv", "stores", ("store_id", "name", "city", "km_from_north"), store_row),
     Source("frames.csv", "frames",
            ("frame_id", "brand", "model", "color", "size", "price_ils"), frame_row),
+    Source("inventory.csv", "inventory", ("frame_id", "store_id", "quantity"), inventory_row,
+           key_length=2),
     Source("customers.csv", "customers",
            ("customer_id", "first_name", "last_name", "phone", "home_store",
             "marketing_consent", "consent_date", "last_exam_date"), customer_row),
@@ -174,7 +191,8 @@ SOURCES = [
            ("purchase_id", "customer_id", "purchase_date", "product_type", "frame_id",
             "amount_ils", "supply_days"), purchase_row),
     Source("lab_orders.csv", "lab_orders",
-           ("order_id", "customer_id", "store_id", "order_date", "stage", "expected_date"),
+           ("order_id", "customer_id", "store_id", "order_date", "stage", "expected_date",
+            "last_update"),
            order_row, block_reason="order_unreadable"),
     Source("calendar_slots.csv", "calendar_slots",
            ("slot_id", "store_id", "date", "time", "status"), slot_row),
@@ -221,9 +239,10 @@ def load_file(conn, source: Source, rows: list, ctx: dict) -> FileResult:
             values = source.parse(row, ctx)
             # Every source table has its id in the first column.
             if source.is_source_table:
-                if values[0] in seen:
-                    raise Reject(f"duplicate {source.columns[0]}")
-                seen[values[0]] = values
+                key = values[0] if source.key_length == 1 else values[:source.key_length]
+                if key in seen:
+                    raise Reject("duplicate " + " and ".join(source.columns[:source.key_length]))
+                seen[key] = values
             accepted.append(values)
         except Reject as reason:
             result.rejected.append((line, record_id, str(reason)))
@@ -246,7 +265,7 @@ def load_file(conn, source: Source, rows: list, ctx: dict) -> FileResult:
 def import_data(conn, data_dir: Path, as_of: date) -> dict:
     """Replace the source tables with the files in data_dir. Returns results by file."""
     files = {s.filename: read_rows(Path(data_dir) / s.filename, s.columns) for s in SOURCES}
-    ctx: dict = {"as_of": as_of}
+    ctx: dict = {"as_of": as_of, "stock_time": file_time(Path(data_dir) / "inventory.csv")}
     results: dict = {}
     with conn:  # one transaction: commit on success, roll back on any error
         for table in reversed(db.SOURCE_TABLES):
@@ -261,6 +280,56 @@ def import_data(conn, data_dir: Path, as_of: date) -> dict:
                     raise ImportAborted(f"{source.filename}: no usable rows")
                 ctx[source.table] = ids
     return results
+
+
+def fill_lab_dates(conn, data_dir: Path, as_of: date) -> int:
+    """Give orders imported by an earlier version the date of the lab's file.
+
+    Only a row that still matches the file gets it; the rest stay without a date,
+    so the order assistant hands them to staff. Returns how many were filled.
+    """
+    if not conn.execute("SELECT 1 FROM lab_orders WHERE last_update = ''").fetchone():
+        return 0
+    columns = ("order_id", "customer_id", "stage", "expected_date", "last_update")
+    try:
+        rows = read_rows(Path(data_dir) / "lab_orders.csv", columns)
+    except ImportAborted:
+        return 0
+    filled = 0
+    with conn:
+        for _, row in rows:
+            try:
+                updated = day(row, "last_update", as_of)
+            except Reject:
+                continue
+            filled += conn.execute(
+                "UPDATE lab_orders SET last_update = ? WHERE last_update = '' AND order_id = ?"
+                " AND customer_id = ? AND stage = ? AND expected_date = ?",
+                (updated, *((row.get(c) or "").strip() for c in columns[:4]))).rowcount
+    return filled
+
+
+def fill_inventory(conn, data_dir: Path) -> int:
+    """Stock for a database imported by an earlier version. Returns rows loaded."""
+    if conn.execute("SELECT 1 FROM inventory").fetchone():
+        return 0
+    try:
+        rows = read_rows(Path(data_dir) / "inventory.csv", ("frame_id", "store_id", "quantity"))
+    except ImportAborted:
+        return 0
+    ctx = {"frames": {r[0] for r in conn.execute("SELECT frame_id FROM frames")},
+           "stores": {r[0] for r in conn.execute("SELECT store_id FROM stores")},
+           "stock_time": file_time(Path(data_dir) / "inventory.csv")}
+    loaded = 0
+    with conn:
+        for _, row in rows:
+            try:
+                values = inventory_row(row, ctx)
+            except Reject:
+                continue
+            loaded += conn.execute("INSERT OR IGNORE INTO inventory VALUES (?, ?, ?, ?)",
+                                   values).rowcount
+    return loaded
 
 
 def safe_cell(value: str) -> str:

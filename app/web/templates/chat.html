@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}מצב הזמנה · {{ store_name }}{% endblock %}
+{% block page %}chat{% endblock %}
+{% block content %}
+<header>
+  <div>
+    <h1>מצב הזמנה</h1>
+    <p class="sub">{{ store_name }} · שיחת לקוח לדוגמה</p>
+  </div>
+</header>
+{% with current='/chat' %}{% include "_nav.html" %}{% endwith %}
+
+<p class="notice">הדגמה: כאן אתם משחקים את הלקוח. מהמסך הזה לא נשלחת שום הודעה.</p>
+
+{% if exchange %}
+<section class="talk" aria-label="השיחה">
+  <p class="who">הלקוח כתב</p>
+  <p class="bubble asked detail">{{ exchange.question }}</p>
+  <p class="who reply">התשובה האוטומטית</p>
+  <p class="bubble reply detail" role="status">{{ exchange.reply }}</p>
+  {% if exchange.handed_off %}
+  <p class="notice">הפנייה הועברה לצוות. <a href="/handoffs">לפניות לצוות</a></p>
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" action="/chat#top" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend>1. מאיזה טלפון הלקוח כותב?</legend>
+    {% set chosen = phone if phone in samples|map(attribute='phone') else (samples[0].phone if samples else '') %}
+    {% for sample in samples %}
+    <label class="pick">
+      <input type="radio" name="phone" value="{{ sample.phone }}" required{% if sample.phone == chosen %} checked{% endif %}>
+      <span>
+        <strong>{{ sample.note }}</strong>
+        <span class="meta"><bdi dir="ltr">{{ sample.phone }}</bdi>{% if sample.order_id %} · הזמנה <bdi dir="ltr">{{ sample.order_id }}</bdi>{% endif %}</span>
+      </span>
+    </label>
+    {% endfor %}
+  </fieldset>
+
+  <label for="text">2. מה הלקוח כותב?</label>
+  <textarea id="text" name="text" rows="2" maxlength="500" required>{{ '' if exchange else text }}</textarea>
+  <button class="primary" type="submit">שליחה</button>
+
+  {# These come after the text box on purpose: the last "text" value in a form wins. #}
+  <p class="meta">או בלחיצה אחת:</p>
+  <div class="quick">
+    {% for question in ['איפה המשקפיים שלי?', 'אני לא מרוצה מהשירות', 'יש לי שאלה על המרשם שלי'] %}
+    <button type="submit" name="text" value="{{ question }}" formnovalidate>{{ question }}</button>
+    {% endfor %}
+  </div>
+</form>
+{% endblock %}

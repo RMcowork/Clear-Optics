@@ -14,7 +14,7 @@ import sqlite3
 from pathlib import Path
 
 # Order matters: a table comes after the tables it references.
-SOURCE_TABLES = ["stores", "frames", "customers", "purchases", "lab_orders", "calendar_slots"]
+SOURCE_TABLES = ["stores", "frames", "inventory", "customers", "purchases", "lab_orders", "calendar_slots"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores (
@@ -30,6 +30,13 @@ CREATE TABLE IF NOT EXISTS frames (
     color     TEXT NOT NULL,
     size      INTEGER NOT NULL,
     price_ils INTEGER NOT NULL CHECK (price_ils > 0)
+);
+CREATE TABLE IF NOT EXISTS inventory (
+    frame_id  TEXT NOT NULL REFERENCES frames(frame_id),
+    store_id  TEXT NOT NULL REFERENCES stores(store_id),
+    quantity  INTEGER NOT NULL CHECK (quantity >= 0),
+    stock_time TEXT NOT NULL,               -- when the stock file was written
+    PRIMARY KEY (frame_id, store_id)
 );
 CREATE TABLE IF NOT EXISTS customers (
     customer_id    TEXT PRIMARY KEY,
@@ -56,7 +63,8 @@ CREATE TABLE IF NOT EXISTS lab_orders (
     store_id      TEXT NOT NULL REFERENCES stores(store_id),
     order_date    TEXT NOT NULL,
     stage         TEXT NOT NULL,
-    expected_date TEXT NOT NULL
+    expected_date TEXT NOT NULL,
+    last_update   TEXT NOT NULL DEFAULT ''   -- the day the lab's file is correct for
 );
 CREATE TABLE IF NOT EXISTS calendar_slots (
     slot_id  TEXT PRIMARY KEY,
@@ -122,6 +130,30 @@ CREATE TABLE IF NOT EXISTS list_items (
     message     TEXT NOT NULL,
     UNIQUE (week_start, customer_id)
 );
+CREATE TABLE IF NOT EXISTS handoffs (
+    handoff_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    store_id   TEXT NOT NULL,
+    reason     TEXT NOT NULL,
+    order_id   TEXT NOT NULL,
+    phone      TEXT NOT NULL,
+    summary    TEXT NOT NULL,
+    status     TEXT NOT NULL CHECK (status IN ('open', 'done'))
+);
+CREATE TABLE IF NOT EXISTS inbound_messages (
+    message_id  TEXT PRIMARY KEY,           -- WhatsApp's, to ignore repeats
+    received_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS transfers (
+    transfer_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT NOT NULL,
+    frame_id    TEXT NOT NULL,              -- no foreign key: an import keeps tasks
+    frame_label TEXT NOT NULL,
+    from_store  TEXT NOT NULL,
+    to_store    TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('waiting', 'confirmed', 'not_found')),
+    decided_at  TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
     at          TEXT NOT NULL,
@@ -141,4 +173,11 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    _upgrade(conn)
     return conn
+
+
+def _upgrade(conn) -> None:
+    """Add columns that databases made by earlier versions do not have."""
+    if "last_update" not in {row[1] for row in conn.execute("PRAGMA table_info(lab_orders)")}:
+        conn.execute("ALTER TABLE lab_orders ADD COLUMN last_update TEXT NOT NULL DEFAULT ''")

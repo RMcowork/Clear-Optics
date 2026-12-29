@@ -1,0 +1,144 @@
+"""SQLite schema.
+
+Source tables are replaced on every import. Tables that record a reason not to
+contact someone (unsubscribes, message_history, contact_blocks) are only added
+to, so a newer export can never erase them. They have no foreign key to
+customers for the same reason.
+
+There are deliberately no prescription columns (R-29).
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+# Order matters: a table comes after the tables it references.
+SOURCE_TABLES = ["stores", "frames", "customers", "purchases", "lab_orders", "calendar_slots"]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS stores (
+    store_id      TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    city          TEXT NOT NULL,
+    km_from_north INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS frames (
+    frame_id  TEXT PRIMARY KEY,
+    brand     TEXT NOT NULL,
+    model     TEXT NOT NULL,
+    color     TEXT NOT NULL,
+    size      INTEGER NOT NULL,
+    price_ils INTEGER NOT NULL CHECK (price_ils > 0)
+);
+CREATE TABLE IF NOT EXISTS customers (
+    customer_id    TEXT PRIMARY KEY,
+    first_name     TEXT NOT NULL,
+    last_name      TEXT NOT NULL,
+    phone          TEXT NOT NULL,
+    home_store     TEXT NOT NULL REFERENCES stores(store_id),
+    consent        TEXT NOT NULL CHECK (consent IN ('yes', 'no', '')),
+    consent_date   TEXT NOT NULL,
+    last_exam_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchases (
+    purchase_id   TEXT PRIMARY KEY,
+    customer_id   TEXT NOT NULL REFERENCES customers(customer_id),
+    purchase_date TEXT NOT NULL,
+    product_type  TEXT NOT NULL CHECK (product_type IN ('glasses', 'lenses')),
+    frame_id      TEXT REFERENCES frames(frame_id),
+    amount_ils    INTEGER NOT NULL CHECK (amount_ils >= 0),
+    supply_days   INTEGER CHECK (supply_days > 0)
+);
+CREATE TABLE IF NOT EXISTS lab_orders (
+    order_id      TEXT PRIMARY KEY,
+    customer_id   TEXT NOT NULL REFERENCES customers(customer_id),
+    store_id      TEXT NOT NULL REFERENCES stores(store_id),
+    order_date    TEXT NOT NULL,
+    stage         TEXT NOT NULL,
+    expected_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS calendar_slots (
+    slot_id  TEXT PRIMARY KEY,
+    store_id TEXT NOT NULL REFERENCES stores(store_id),
+    date     TEXT NOT NULL,
+    time     TEXT NOT NULL,
+    status   TEXT NOT NULL CHECK (status IN ('free', 'taken'))
+);
+CREATE TABLE IF NOT EXISTS unsubscribes (
+    customer_id TEXT PRIMARY KEY,
+    date        TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS message_history (
+    customer_id  TEXT NOT NULL,
+    sent_date    TEXT NOT NULL,
+    message_type TEXT NOT NULL,
+    UNIQUE (customer_id, sent_date, message_type)
+);
+CREATE TABLE IF NOT EXISTS contact_blocks (
+    customer_id TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    UNIQUE (customer_id, reason)
+);
+CREATE TABLE IF NOT EXISTS draft_attempts (
+    attempt_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT NOT NULL,
+    week_start  TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    model       TEXT NOT NULL,
+    attempt     INTEGER NOT NULL,
+    sentence    TEXT NOT NULL,
+    problem     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drafts (
+    customer_id TEXT NOT NULL,
+    week_start  TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    sentence    TEXT NOT NULL,
+    model       TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (customer_id, week_start)
+);
+CREATE TABLE IF NOT EXISTS weekly_lists (
+    week_start TEXT NOT NULL,
+    store_id   TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    left_out   TEXT NOT NULL,
+    PRIMARY KEY (week_start, store_id)
+);
+CREATE TABLE IF NOT EXISTS list_items (
+    item_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_start  TEXT NOT NULL,
+    store_id    TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    due_date    TEXT NOT NULL,
+    sentence    TEXT NOT NULL,
+    model       TEXT NOT NULL,
+    slot_id     TEXT NOT NULL,
+    slot_date   TEXT NOT NULL,
+    slot_time   TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'skipped', 'unsubscribed')),
+    message     TEXT NOT NULL,
+    UNIQUE (week_start, customer_id)
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+    entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    at          TEXT NOT NULL,
+    actor       TEXT NOT NULL,
+    store_id    TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    action      TEXT NOT NULL,
+    detail      TEXT NOT NULL
+);
+"""
+
+
+def connect(path: Path | str) -> sqlite3.Connection:
+    if str(path) != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(SCHEMA)
+    return conn

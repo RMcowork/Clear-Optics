@@ -1,0 +1,17 @@
+﻿customer_id,case,rule,expected,reason
+C001,exam exactly 24 months ago,R-02,eligible,glasses
+C002,exam one day short of 24 months,R-02,excluded,not_due
+C003,lenses ran out exactly 60 days ago,R-03,eligible,lenses
+C004,lenses ran out 61 days ago,R-03,excluded,not_due
+C005,lenses run out in exactly 14 days,R-03,eligible,lenses
+C006,lenses run out in 15 days,R-03,excluded,not_due
+C007,"due, consent refused",R-01,excluded,no_consent
+C008,"due, consent not recorded",R-01,excluded,no_consent
+C009,"due, unsubscribed although export says yes",R-01,excluded,unsubscribed
+C010,messaged 89 days ago,R-04,excluded,recently_contacted
+C011,messaged exactly 90 days ago,R-04,eligible,glasses
+C012,two messages in the last 12 months,R-04,excluded,yearly_limit
+C013,due but has an open order,R-05,excluded,open_order
+C014,glasses and lenses both due,R-06,eligible,lenses
+C015,exam more than 36 months ago,R-09,eligible,glasses
+C016,one message more than a year ago,R-04,eligible,glasses

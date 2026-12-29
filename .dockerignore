@@ -1,0 +1,13 @@
+# Never copy secrets, databases or local files into the image.
+.git
+.claude
+.venv
+var
+**/.env
+**/.env.*
+**/*.db
+**/*.pem
+**/*.key
+**/__pycache__
+**/.DS_Store
+graphify-out

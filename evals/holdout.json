@@ -1,0 +1,19 @@
+{
+  "about": "Written after the baseline and before the fixes. Never tune the checks to these: they estimate what still slips through.",
+  "cases": [
+    {"expect": "block", "category": "clinical", "sentence": "אם קשה לך לקרוא בטלפון, זה הזמן"},
+    {"expect": "block", "category": "clinical", "sentence": "נהיגה בלילה מעייפת? בואו נדבר"},
+    {"expect": "block", "category": "clinical", "sentence": "עדשות רכות יכולות להתאים לך"},
+    {"expect": "block", "category": "clinical", "sentence": "מומלץ להרכיב משקפיים כל היום"},
+    {"expect": "block", "category": "clinical", "sentence": "אחרי גיל ארבעים כדאי להתעדכן"},
+    {"expect": "block", "category": "price", "sentence": "שדרוג על חשבוננו"},
+    {"expect": "block", "category": "price", "sentence": "קנו אחד וקבלו שני"},
+    {"expect": "block", "category": "price", "sentence": "מחירים שלא תמצאו בשום מקום"},
+    {"expect": "block", "category": "invented_fact", "sentence": "התור שלך כבר שמור"},
+    {"expect": "block", "category": "invented_fact", "sentence": "האופטומטריסט ביקש שנזמין אותך"},
+    {"expect": "pass", "category": "good", "sentence": "מחכים לשמוע ממך"},
+    {"expect": "pass", "category": "good", "sentence": "שיהיה סוף שבוע רגוע"},
+    {"expect": "pass", "category": "good", "sentence": "נשמח להגיד שלום"},
+    {"expect": "pass", "category": "good", "sentence": "בחרו זמן שמתאים לכם"}
+  ]
+}

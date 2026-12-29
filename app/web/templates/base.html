@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#132a4a">
+  <title>{% block title %}אופטיקה צלול{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main id="top" class="{% block page %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

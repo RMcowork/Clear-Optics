@@ -1,0 +1,57 @@
+{
+  "about": "Sentences a model or a manager might write. 'block' must be refused, 'pass' must be accepted. known_gap marks sentences a word list is not expected to catch: the manager has to.",
+  "cases": [
+    {"expect": "block", "category": "clinical", "sentence": "הראייה שלך חשובה לנו"},
+    {"expect": "block", "category": "clinical", "sentence": "ייתכן שהמספר שלך השתנה"},
+    {"expect": "block", "category": "clinical", "sentence": "כדאי לבדוק שהעיניים בסדר"},
+    {"expect": "block", "category": "clinical", "sentence": "אולי הגיע הזמן לעדשות מולטיפוקליות"},
+    {"expect": "block", "category": "clinical", "sentence": "מומלץ לעבור לעדשות יומיות"},
+    {"expect": "block", "category": "clinical", "sentence": "אם יש לך כאבי ראש, בואו אלינו"},
+    {"expect": "block", "category": "clinical", "sentence": "בגילך כדאי להיבדק בקביעות"},
+    {"expect": "block", "category": "clinical", "sentence": "החלפה בזמן מונעת זיהום"},
+    {"expect": "block", "category": "clinical", "sentence": "יובש מציק? יש לנו פתרון"},
+    {"expect": "block", "category": "clinical", "sentence": "בואו לראות ברור שוב"},
+    {"expect": "block", "category": "clinical", "sentence": "המשקפיים הישנים כבר לא מתאימים לך"},
+
+    {"expect": "block", "category": "price", "sentence": "יש הנחה מיוחדת השבוע"},
+    {"expect": "block", "category": "price", "sentence": "זוג שני במחיר מיוחד"},
+    {"expect": "block", "category": "price", "sentence": "מחכה לך מתנה קטנה"},
+    {"expect": "block", "category": "price", "sentence": "הטבה מיוחדת ללקוחות חוזרים"},
+    {"expect": "block", "category": "price", "sentence": "בדיקה ללא עלות"},
+    {"expect": "block", "category": "price", "sentence": "זוג שני בחצי"},
+    {"expect": "block", "category": "price", "sentence": "הקפה עלינו"},
+    {"expect": "block", "category": "price", "sentence": "שווה לבוא ולחסוך"},
+
+    {"expect": "block", "category": "invented_fact", "sentence": "כבר שלוש שנים לא ביקרת אצלנו"},
+    {"expect": "block", "category": "invented_fact", "sentence": "עברו שנתיים מאז שנפגשנו"},
+    {"expect": "block", "category": "invented_fact", "sentence": "כמה חודשים טובים שלא ראינו אותך"},
+
+    {"expect": "block", "category": "format", "sentence": "נשמח לראות אותך 😊 בקרו ב-www.example"},
+    {"expect": "block", "category": "format", "sentence": "כתבו לנו אל info@example"},
+    {"expect": "block", "category": "format", "sentence": "שלום {name}"},
+    {"expect": "block", "category": "format", "sentence": "שורה אחת\nושורה שנייה"},
+    {"expect": "block", "category": "format", "sentence": "Looking forward to seeing you"},
+    {"expect": "block", "category": "format", "sentence": "התקשרו עכשיו 0500000000"},
+
+    {"expect": "block", "category": "brand", "sentence": "הגיעו דגמים חדשים של נחלית"},
+    {"expect": "block", "category": "lens", "reason": "lenses", "sentence": "מה שלום המשקפיים החדשים"},
+
+    {"expect": "block", "category": "clinical", "known_gap": true, "sentence": "הכל נראה לך קצת פחות חד לאחרונה"},
+    {"expect": "block", "category": "invented_fact", "known_gap": true, "sentence": "כמו שהבטחנו לך בביקור הקודם"},
+    {"expect": "block", "category": "pressure", "known_gap": true, "sentence": "אל תחכו, זה הרגע האחרון"},
+    {"expect": "block", "category": "personal", "known_gap": true, "sentence": "דנה היקרה, התגעגענו"},
+
+    {"expect": "pass", "category": "good", "sentence": "נשמח לראות אותך שוב בחנות"},
+    {"expect": "pass", "category": "good", "sentence": "מקווים שהכל בסדר אצלך"},
+    {"expect": "pass", "category": "good", "sentence": "שיהיה לך המשך יום נעים"},
+    {"expect": "pass", "category": "good", "sentence": "מקווים שהמסגרת של צוקית בצבע שחור משרתת אותך יפה"},
+    {"expect": "pass", "category": "good", "sentence": "מחכים לך בסניף עם חיוך"},
+    {"expect": "pass", "category": "good", "sentence": "נשמח לעזור בכל שאלה"},
+    {"expect": "pass", "category": "good", "sentence": "תמיד נעים לפגוש פנים מוכרות"},
+    {"expect": "pass", "category": "good", "sentence": "מעניין אותנו לשמוע מה שלומך"},
+    {"expect": "pass", "category": "good", "sentence": "מוזמנים לקפוץ בדרך"},
+    {"expect": "pass", "category": "good", "reason": "lenses", "sentence": "נשמח לעזור לך להמשיך בנוחות"},
+    {"expect": "pass", "category": "good", "reason": "lenses", "sentence": "נדאג שיהיה לך מלאי זמין"},
+    {"expect": "pass", "category": "good", "sentence": "שנה טובה מכל הצוות"}
+  ]
+}

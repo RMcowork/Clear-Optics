@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}יומן · {{ store_name }}{% endblock %}
+{% block page %}log{% endblock %}
+{% block content %}
+<header>
+  <div>
+    <h1>יומן פעולות</h1>
+    <p class="sub">{{ store_name }} · <a href="/">חזרה לרשימה</a></p>
+  </div>
+</header>
+{% if not entries %}<p class="card">עדיין אין פעולות.</p>{% endif %}
+{% for entry in entries %}
+<article class="card">
+  <div class="row">
+    <h2>{{ actions.get(entry.action, entry.action) }}</h2>
+    <span class="meta"><bdi dir="ltr">{{ entry.at.replace('T', ' ') }}</bdi></span>
+  </div>
+  <p class="meta">{{ entry.actor }}{% if entry.first_name %} · {{ entry.first_name }} {{ entry.last_name }}{% endif %}</p>
+  {% if entry.detail %}<p class="detail">{{ details.get(entry.detail, entry.detail) }}</p>{% endif %}
+</article>
+{% endfor %}
+{% endblock %}

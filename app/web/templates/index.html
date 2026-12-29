@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ store_name }} · חידושים{% endblock %}
+{% block page %}list{% endblock %}
+{% block content %}
+<header>
+  <div>
+    <h1>{{ store_name }}</h1>
+    <p class="sub">חידושים לשבוע {{ week_start|day }} עד {{ week_end|day }}</p>
+  </div>
+  <form method="post" action="/logout"><button class="link" type="submit">יציאה</button></form>
+</header>
+
+<p class="notice">
+  הדגמה: שום הודעה לא נשלחת באמת.
+  {% if not approved_by_meta %}התבניות עדיין לא אושרו ב-Meta.{% endif %}
+  {% if simulated_model %}המשפטים האישיים מדומים (ללא AI).{% else %}המשפטים האישיים נוסחו על ידי Claude.{% endif %}
+</p>
+
+{% if done %}<p class="flash" role="status">{{ done }}</p>{% endif %}
+{% if error and not typed %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+
+<p class="counts">
+  <strong>{{ counts['pending'] }}</strong> ממתינים ·
+  <strong>{{ counts['sent'] }}</strong> נשלחו ·
+  <strong>{{ counts['skipped'] }}</strong> דולגו
+</p>
+
+{% if not items %}
+  <p class="card">אין השבוע לקוחות לפנות אליהם. הרשימה הבאה תיבנה ביום ראשון.</p>
+{% endif %}
+
+{# Contact lenses first: their supply runs out on a date. Order inside a group is the list's own. #}
+{% for reason in ['lenses', 'glasses'] %}
+{% set group = items|selectattr('reason', 'equalto', reason)|list %}
+{% if group %}
+<h2 class="group">{{ reasons[reason] }} <span>({{ group|length }})</span></h2>
+<div class="cards">
+{% for item in group %}
+<article class="card {{ item.status }}" id="item-{{ item.item_id }}">
+  <div class="row">
+    <h3>{{ item.first_name }} {{ item.last_name }}</h3>
+    <span class="chip">{{ reasons[item.reason] }}</span>
+  </div>
+  <p class="meta">
+    {% if item.reason == 'lenses' %}מלאי העדשות {{ 'נגמר' if item.due_date < today else 'ייגמר' }} בסביבות {{ item.due_date|day }}
+    {% else %}בדיקה אחרונה: {{ item.due_date|day }}{% endif %}
+    {% if item.masked_phone %} · <bdi dir="ltr">{{ item.masked_phone }}</bdi>{% endif %}
+  </p>
+  <p class="meta consent">{% if item.consent_date %}✓ הסכמה לדיוור מתאריך {{ item.consent_date|day }}{% endif %}</p>
+
+  <p class="bubble">{{ item.message }}</p>
+
+  {% if item.unsubscribed %}<p class="state">ביקש הסרה</p>{% endif %}
+  {% if item.status == 'sent' %}
+    <p class="state">✓ נשלחה (הדמיה)</p>
+  {% elif item.status == 'skipped' %}
+    <p class="state">דולג השבוע</p>
+    <form method="post" action="/items/{{ item.item_id }}/restore">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">החזרה לרשימה</button>
+    </form>
+  {% elif item.status == 'pending' %}
+    {% if item.blocked %}
+      <p class="flash error">לא ניתן לשלוח: {{ blocked_reasons[item.blocked] }}</p>
+    {% endif %}
+    <div class="actions">
+      {% if not item.blocked %}
+      <form method="post" action="/items/{{ item.item_id }}/approve">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="seen" value="{{ item.token }}">
+        <button class="primary" type="submit">אישור ושליחה</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/items/{{ item.item_id }}/skip">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">דילוג</button>
+      </form>
+    </div>
+    <details {% if item.item_id in typed %}open{% endif %}>
+      <summary>עריכת המשפט האישי</summary>
+      <form method="post" action="/items/{{ item.item_id }}/edit#item-{{ item.item_id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if item.item_id in typed %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+        <label for="s{{ item.item_id }}">משפט אישי (אפשר להשאיר ריק)</label>
+        <textarea id="s{{ item.item_id }}" name="sentence" rows="3" maxlength="120">{{ typed.get(item.item_id, item.sentence) }}</textarea>
+        <button type="submit">שמירה</button>
+      </form>
+    </details>
+  {% endif %}
+
+  {% if not item.unsubscribed %}
+  <details>
+    <summary>הלקוח ביקש הסרה</summary>
+    <form method="post" action="/items/{{ item.item_id }}/unsubscribe">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>לאחר האישור לא תישלח ללקוח הזה אף הודעה. אי אפשר לבטל.</p>
+      <button class="danger" type="submit">אישור הסרה</button>
+    </form>
+  </details>
+  {% endif %}
+</article>
+{% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+
+<section class="card left-out">
+  <h2>לא נכללו השבוע</h2>
+  <ul>
+    {% for key, number in left_out.items() if number %}
+    <li><span>{{ left_out_labels[key] }}</span><strong>{{ number }}</strong></li>
+    {% endfor %}
+  </ul>
+</section>
+<p><a href="/log">יומן פעולות</a></p>
+{% endblock %}

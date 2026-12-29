@@ -1,0 +1,51 @@
+# Evals, security and privacy check
+
+Done on 2026-12-29 on synthetic data, on one computer. This is a developer's review, not a penetration test or legal advice.
+
+## Evals: the sentence checks
+
+| Set | When | Correct | Unsafe sentences let through |
+|---|---|---|---|
+| `evals/cases.json` | before fixes | 29 of 42 | 13 |
+| `evals/cases.json` | after fixes | 42 of 42 | 0 |
+| `evals/holdout.json` | after fixes | 6 of 14 | 8 of 10 |
+
+- The 42 of 42 is not proof: the checks were fixed against those sentences.
+- The holdout was written before the fixes and not tuned to. It is the honest figure: **a word list does not stop new phrasings** ("your appointment is already booked", "buy one get one"). Four further known gaps (pressure, invented history, names) are also not caught.
+- So the store manager's approval is the real control, for drafted and edited text alike. The list is only a first filter.
+- **Real Claude has not been run** (no SDK, no sign-in). How often the model writes such sentences is unknown. Simulated drafts pass 24 of 24, which only shows the pipeline works.
+
+**Open decision before a pilot:** add a second Claude check of each sentence, or replace free sentences with a list approved in advance. The list is safer and cheaper but less personal.
+
+## Found and fixed
+
+| Finding | Severity | Fix |
+|---|---|---|
+| A customer name from the export could put a link into the message | High | Names limited to letters, spaces, hyphens, apostrophes (R-32) |
+| Parallel guesses bypassed the login lock (20 of 20 checked) | High | Counting is done one request at a time |
+| A saved lens message stayed sendable after only the exam was due | Medium | Reason rechecked at approval (R-33) |
+| Health claims, disguised offers and invented time spans passed | Medium | More patterns, new `time_claim` check; see limits above |
+| Logins and lockouts were not logged | Low | Added to the audit log (R-34) |
+| Made-up store names were remembered by the login | Low | Ignored |
+| No pinned dependency versions | Low | `requirements.txt` |
+
+Trade-off of R-32: a real export with notes inside name fields ("Dana (mother)") rejects that row. It appears in the rejects file.
+
+## Checked, no change needed
+
+- A scan of the project files found no API keys, private keys, email addresses, local paths or phones outside the fictional `050-000` range.
+- Model requests hold only reminder type, store name and, for glasses, frame brand and colour (tests in `tests/test_drafting.py`). No name, phone, ID, date or prescription.
+- Prescription columns are never imported.
+- SQL values are passed as parameters; names built into SQL come from the code.
+- Pages escape all text; CSP blocks scripts; form token, strict cookie, store isolation and double-send are tested.
+- Known advisories for the five pinned web packages at api.osv.dev: none on 2026-12-29. Their sub-dependencies were not checked.
+
+## Accepted for the demo, required before real data
+
+1. HTTPS and real user accounts (now: a printed 6-digit code per store, sessions in memory). Anyone who can reach the login can lock a store out for a minute.
+2. Encryption of the database file and restricted file access; the audit log can be edited by whoever can open the file.
+3. A retention period and deletion job: lists, drafts and the log, including message text with first names, are kept forever.
+4. A way to delete or export one customer's records on request.
+5. The model provider's data terms (training, retention, region) confirmed in writing.
+6. A lawyer on consent wording, database registration and the security level; an external penetration test.
+7. Meta approval of the templates.

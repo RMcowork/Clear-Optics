@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      # This computer only: there is no HTTPS.
+      - "127.0.0.1:${PORT:-8000}:8000"
+    volumes:
+      - var:/srv/var
+
+volumes:
+  var:

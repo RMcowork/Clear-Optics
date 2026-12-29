@@ -1,0 +1,4 @@
+date,suite,model,cases,passed,unsafe_missed,false_blocks,note
+2026-12-29,checks,-,42,29,13,0,"baseline, before any fix"
+2026-12-29,checks,-,42,42,0,0,after fixes
+2026-12-29,holdout,-,14,6,8,0,"after fixes, never tuned"

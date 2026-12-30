@@ -36,7 +36,7 @@ The first start prints the admin's code, once. Open <http://127.0.0.1:8000> and 
 
 ### With Python
 
-Needs Python 3 (tested on 3.13.5 on macOS only).
+Needs Python 3.12 or newer (tested on 3.12 and 3.13, on macOS only). The `python3` that comes with Apple's developer tools is 3.9 and fails at `pip install`: check `python3 --version` first, and if it is older, create the environment with a newer one, for example `python3.13 -m venv .venv`, or use Docker.
 
 ```bash
 python3 -m venv .venv

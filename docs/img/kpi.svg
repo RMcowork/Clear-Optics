@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="מדדי הצלחה: היום מול היעד" font-family="Arial, Helvetica, sans-serif">
+<rect width="760" height="260" rx="10" fill="#ffffff" stroke="#dddddd"/>
+<text x="736.0" y="32.0" font-size="17" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">מדדי הצלחה: היום מול היעד</text>
+<rect x="724" y="46" width="12" height="12" rx="3" fill="#a8a8a8"/><text x="718.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">היום</text>
+<rect x="658" y="46" width="12" height="12" rx="3" fill="#257de0"/><text x="652.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">יעד [הנחה]</text>
+<text x="736.0" y="88.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">1. חזרה לבדיקה בזמן</text>
+<line x1="521" y1="220" x2="736" y2="220" stroke="#dddddd"/>
+<path d="M641,220 V146.5 Q641,142.5 645,142.5 H692 Q696,142.5 696,146.5 V220 Z" fill="#a8a8a8"/>
+<text x="669.0" y="134.5" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">31%</text>
+<path d="M556,220 V129.0 Q556,125.0 560,125.0 H607 Q611,125.0 611,129.0 V220 Z" fill="#257de0"/>
+<text x="584.0" y="117.0" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">38%</text>
+<text x="629.0" y="240.0" font-size="12" fill="#666666" direction="rtl" text-anchor="middle">תוך 12 חודשים</text>
+<text x="491.0" y="88.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">2. שיחות מצב הזמנה ביום</text>
+<line x1="276" y1="220" x2="491" y2="220" stroke="#dddddd"/>
+<path d="M396,220 V124.0 Q396,120.0 400,120.0 H447 Q451,120.0 451,124.0 V220 Z" fill="#a8a8a8"/>
+<text x="424.0" y="112.0" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">140</text>
+<path d="M311,220 V174.0 Q311,170.0 315,170.0 H362 Q366,170.0 366,174.0 V220 Z" fill="#257de0"/>
+<text x="339.0" y="162.0" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">70</text>
+<text x="384.0" y="240.0" font-size="12" fill="#666666" direction="rtl" text-anchor="middle">60 יום מהעלייה</text>
+<text x="246.0" y="88.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">3. העברות שלא נענות</text>
+<line x1="31" y1="220" x2="246" y2="220" stroke="#dddddd"/>
+<path d="M151,220 V149.0 Q151,145.0 155,145.0 H202 Q206,145.0 206,149.0 V220 Z" fill="#a8a8a8"/>
+<text x="179.0" y="137.0" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">30%</text>
+<path d="M66,220 V199.0 Q66,195.0 70,195.0 H117 Q121,195.0 121,199.0 V220 Z" fill="#257de0"/>
+<text x="94.0" y="187.0" font-size="15" fill="#191919" direction="rtl" text-anchor="middle" font-weight="700">מתחת ל-10%</text>
+<text x="139.0" y="240.0" font-size="12" fill="#666666" direction="rtl" text-anchor="middle">60 יום מהעלייה</text>
+</svg>

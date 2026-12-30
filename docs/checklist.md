@@ -1,16 +1,16 @@
 # Submission checklist
 
-Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = something is missing. **Open** = not there yet.
+Status on 2026-12-31. **Done** = there is evidence in the repo. **Partial** = something is missing. **Open** = not there yet.
 
 ## 1. What to submit
 
 | Item | Status | Evidence, and what is missing |
 |---|---|---|
-| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.6 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
-| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All work up to commit 02b7e22 is pushed (2026-12-30), including the mic button and the updated documents; a fresh anonymous clone passed 304 tests. |
+| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.7 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
+| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). 312 tests pass, and [a workflow](../.github/workflows/tests.yml) runs them on each push. |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
-| Demo video, up to 5 minutes | Open | Not yet recorded; the owner adds the final video |
+| Demo video, up to 5 minutes | Done | [demo.mp4](demo.mp4), 1:48: requests 1 and 3 on the running prototype, Hebrew computer voice |
 | On the personal page: repo link, other links, files | Open | Owner |
 
 ## 2. Grading
@@ -21,7 +21,7 @@ Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = so
 | 20% | Full specification | `docs/spec.md` | Done |
 | 20% | Architecture, cost, risks | spec §6, §7, §9 | Done; WhatsApp rates unverified |
 | 15% | Rollout and measurement | `docs/rollout-90.md`, spec §12 | Done |
-| 10% | Clarity to the client | Hebrew screen, spec summary, demo video | Demo video open |
+| 10% | Clarity to the client | Hebrew screen, spec summary, demo video | Done |
 
 ## 3. The client's requests
 
@@ -90,5 +90,5 @@ Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = so
 | Run the real Claude drafting path once | Owner signs in |
 | Choose: second Claude check, or pre-approved sentences | Owner |
 | Read the Hebrew documents and confirm the assumptions | Owner |
-| Record the video, submit | Owner |
+| Submit on the personal page | Owner |
 | Verify WhatsApp rates and template limits with Meta; privacy level with a lawyer | Before a pilot |

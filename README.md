@@ -2,6 +2,8 @@
 
 A prototype for a course assignment. The client, Optica Tzalul, its people and all data are **fictional**.
 
+**[Demo video](docs/demo.mp4)** (1:48, Hebrew, computer voice): the weekly renewal list and the frame transfer agent.
+
 <div dir="rtl">
 
 **בקצרה:** אב־טיפוס לבקשות 1 עד 3 של הלקוחה. כל שבוע כל חנות מקבלת רשימה של לקוחות שכדאי לפנות אליהם (בדיקה בת שנתיים או עדשות מגע שנגמרות), עם טיוטת הודעה ומועד מוצע. מנהלת החנות קוראת ומאשרת כל הודעה בטלפון. **כברירת מחדל שום הודעה לא נשלחת באמת.** אפשר (לא חובה) להגדיר ב‑`.env` מצב בדיקה, שבו הודעה שאושרה נשלחת ב‑WhatsApp לטלפון של הבודק בלבד, או מצב live, שבו נשלחת ללקוח תבנית מאושרת. שני המצבים לא נוסו מול Meta. בנוסף, שיחה מדומה שעונה ללקוח איפה המשקפיים שלו, ומעבירה לאדם כל מה שאינו שאלה ברורה על מצב ההזמנה. ולבקשה 3, צ׳אט פנימי להעברת מסגרות בין סניפים: מסגרת לא זזה בלי שהסניף השולח אישר שהיא על המדף.
@@ -346,6 +348,7 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 | `Dockerfile`, `compose.yaml` | Run the demo in a container |
 | `.env.example`, [docs/whatsapp-templates.md](docs/whatsapp-templates.md) | WhatsApp settings and the templates to submit |
 | [docs/spec.md](docs/spec.md) | Specification, Hebrew |
+| [docs/demo.mp4](docs/demo.mp4) | Demo video |
 | [docs/rollout-90.md](docs/rollout-90.md) | 90-day plan, Hebrew |
 | `docs/plan.md` | Phase 1 analysis and subtasks |
 | `docs/checklist.md` | Each requirement and where it is met |
@@ -364,7 +367,9 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 | faster-whisper 1.2.1 and `av` below 19, optional | Speech to text on your computer |
 | Node.js, optional | Only the tests of the recording script |
 | Docker with Compose, image `python:3.13-slim` | Running the demo |
-| Git and GitHub | The repository |
+| Git and GitHub, with a GitHub Actions workflow | The repository; tests on each push |
+| Playwright 1.66.1 driving Google Chrome, ffmpeg through `imageio-ffmpeg` 0.8.2 | Recording and assembling the demo video |
+| `edge-tts` 7.4.3 (unofficial), Microsoft voice `he-IL-HilaNeural` | The video's Hebrew narration |
 | WhatsApp Cloud API (Meta) | Code written from its documentation, never connected |
 
 Page styles, icons and the recording script are written for this project: no front-end framework.
@@ -377,5 +382,6 @@ Page styles, icons and the recording script are written for this project: no fro
 - graphify, a Claude Code skill, to map the code (its output is not in the repository).
 - Inside the product: Claude, for one sentence per message and, with a key, for the transfer chat (see above).
 - Inside the product, optional: a Whisper speech model through faster-whisper.
+- Demo video: Claude Code wrote the narration and the recording script and assembled the video; the voice is a Microsoft neural voice (above). The sentences and the transfer answer on screen are from Claude.
 
 The author directed the work, approved each step and ran checks.

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="224" viewBox="0 0 760 224" role="img" aria-label="לוח זמנים: 90 יום וההמשך" font-family="Arial, Helvetica, sans-serif">
+<rect width="760" height="224" rx="10" fill="#ffffff" stroke="#dddddd"/>
+<text x="736.0" y="32.0" font-size="17" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">לוח זמנים: 90 יום וההמשך</text>
+<rect x="724" y="46" width="12" height="12" rx="3" fill="#cde0f7"/><text x="718.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">הכנה</text>
+<rect x="648" y="46" width="12" height="12" rx="3" fill="#6aa6ea"/><text x="642.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">פיילוט בשתי חנויות</text>
+<rect x="498" y="46" width="12" height="12" rx="3" fill="#1c62b4"/><text x="492.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">כל החנויות</text>
+<line x1="538.3333333333334" y1="74" x2="538.3333333333334" y2="190" stroke="#191919" stroke-dasharray="3 3"/>
+<line x1="436.66666666666663" y1="74" x2="436.66666666666663" y2="190" stroke="#191919" stroke-dasharray="3 3"/>
+<line x1="335.0" y1="74" x2="335.0" y2="190" stroke="#191919" stroke-dasharray="3 3"/>
+<line x1="131.66666666666669" y1="74" x2="131.66666666666669" y2="190" stroke="#191919" stroke-dasharray="3 3"/>
+<text x="736.0" y="99.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">1. חידושים</text>
+<rect x="539.3" y="80" width="99.7" height="28" rx="4" fill="#cde0f7"/>
+<text x="589.2" y="99.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">הכנה</text>
+<rect x="437.7" y="80" width="99.7" height="28" rx="4" fill="#6aa6ea"/>
+<text x="487.5" y="99.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">פיילוט</text>
+<rect x="336.0" y="80" width="99.7" height="28" rx="4" fill="#1c62b4"/>
+<text x="385.8" y="99.0" font-size="12" fill="#ffffff" direction="rtl" text-anchor="middle">14 חנויות</text>
+<text x="736.0" y="137.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">2. מצב הזמנה</text>
+<rect x="437.7" y="118" width="201.3" height="28" rx="4" fill="#cde0f7"/>
+<text x="538.3" y="137.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">אפיון ובנייה</text>
+<rect x="336.0" y="118" width="99.7" height="28" rx="4" fill="#6aa6ea"/>
+<text x="385.8" y="137.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">פיילוט</text>
+<rect x="234.3" y="118" width="99.7" height="28" rx="4" fill="#1c62b4"/>
+<text x="284.2" y="137.0" font-size="12" fill="#ffffff" direction="rtl" text-anchor="middle">14 חנויות</text>
+<text x="736.0" y="175.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">3. העברות</text>
+<rect x="234.3" y="156" width="404.7" height="28" rx="4" fill="#cde0f7"/>
+<text x="436.7" y="175.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">איסוף, ספירת מלאי והכנה</text>
+<rect x="132.7" y="156" width="99.7" height="28" rx="4" fill="#6aa6ea"/>
+<text x="182.5" y="175.0" font-size="12" fill="#191919" direction="rtl" text-anchor="middle">פיילוט</text>
+<rect x="31.0" y="156" width="99.7" height="28" rx="4" fill="#1c62b4"/>
+<text x="80.8" y="175.0" font-size="12" fill="#ffffff" direction="rtl" text-anchor="middle">14 חנויות</text>
+<text x="640.0" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">התחלה</text>
+<text x="538.3" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">שער 30</text>
+<text x="436.7" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">שער 60</text>
+<text x="335.0" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">שער 90</text>
+<text x="233.3" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">יום 120</text>
+<text x="131.7" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">שער 150</text>
+<text x="30.0" y="208.0" font-size="11" fill="#666666" direction="rtl" text-anchor="middle">יום 180</text>
+</svg>

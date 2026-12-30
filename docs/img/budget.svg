@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="266" viewBox="0 0 760 266" role="img" aria-label="עלות חודשית מול התקרה" font-family="Arial, Helvetica, sans-serif">
+<rect width="760" height="266" rx="10" fill="#ffffff" stroke="#dddddd"/>
+<text x="736.0" y="32.0" font-size="17" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">עלות חודשית מול התקרה</text>
+<rect x="724" y="46" width="12" height="12" rx="3" fill="#257de0"/><text x="718.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">כלים ומודלים</text>
+<rect x="598" y="46" width="12" height="12" rx="3" fill="#f47230"/><text x="592.0" y="56.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">ריטיינר שירות</text>
+<text x="736.0" y="106.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">בקשה 1</text>
+<path d="M610.0,92 H581.6 Q577.6,92 577.6,96 V106 Q577.6,110 581.6,110 H610.0 Z" fill="#257de0"/>
+<text x="569.6" y="106.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start">600</text>
+<text x="736.0" y="142.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">שלוש הבקשות</text>
+<path d="M610.0,128 H551.9 Q547.9,128 547.9,132 V142 Q547.9,146 551.9,146 H610.0 Z" fill="#257de0"/>
+<text x="539.9" y="142.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start">1,150</text>
+<text x="736.0" y="178.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">שימוש כפול</text>
+<path d="M610.0,164 H489.8 Q485.8,164 485.8,168 V178 Q485.8,182 489.8,182 H610.0 Z" fill="#257de0"/>
+<text x="477.8" y="178.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start">2,300</text>
+<text x="736.0" y="214.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">שלוש + ריטיינר</text>
+<path d="M610.0,200 H547.9 Q547.9,200 547.9,200 V218 Q547.9,218 547.9,218 H610.0 Z" fill="#257de0"/>
+<path d="M545.9,200 H119.9 Q115.9,200 115.9,204 V214 Q115.9,218 119.9,218 H545.9 Z" fill="#f47230"/>
+<text x="107.9" y="214.0" font-size="13" fill="#191919" direction="rtl" text-anchor="start">9,150</text>
+<line x1="232.0" y1="74" x2="232.0" y2="230" stroke="#191919" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="224.0" y="82.0" font-size="12" fill="#191919" direction="rtl" text-anchor="start" font-weight="700">תקרה: 7,000</text>
+<text x="736.0" y="248.0" font-size="12" fill="#666666" direction="rtl" text-anchor="start">₪ בחודש. הריטיינר חורג מהתקרה רק אם היא כוללת גם את שכר השירות (שאלה פתוחה).</text>
+</svg>

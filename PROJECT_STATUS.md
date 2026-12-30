@@ -61,7 +61,7 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 
 ## Current and next
 - Current: the 8 planned subtasks, requests 2 and 3, WhatsApp test/live modes, voice notes, user levels and the admin area, renewal wording and time choices, and the free-text Claude transfer chat are built (tried once against the real API). Pushed as commit 360fb42 on 2026-12-30 (84 files); a fresh anonymous clone passed 289 tests. Documents updated to match (spec 1.3, demo script, checklist). The mic button (below) was added after that push and is **not committed**; the documents describe it; 302 tests pass on the Mac with Python 3.13.
-- Documents checked against the code on 2026-12-30 (owner's request): spec 1.5, rollout 1.1, demo script, README, checklist, security check, rules. Checked by running: tests, both sentence evals (42/42, holdout 6/14), the 30 transfer messages (rules), and the demo script's customer names and counts. `docs/plan.md` is left as the Phase 1 record. Not committed or pushed.
+- Documents checked against the code on 2026-12-30 (owner's request): spec 1.5, rollout 1.1, demo script, README, checklist, security check, rules. Checked by running: tests, both sentence evals (42/42, holdout 6/14), the 30 transfer messages (rules), and the demo script's customer names and counts. `docs/plan.md` is left as the Phase 1 record. Pushed with the mic work as commit 02b7e22 (2026-12-30); a fresh anonymous clone passed 304 tests.
 - First push 2026-12-29 (commit author: GitHub no-reply address). A fresh clone passed 107 tests then.
 - Open for the owner: record the video; submit; verify real Claude drafting; try a real voice note; AI tools used outside Claude Code.
 - Not built, proposed in spec §10 as a pre-pilot step: second Claude check of each sentence.
@@ -102,7 +102,7 @@ In Claude Code, the sandbox blocks opening a port, and macOS blocks the preview 
 
 ## Known issues and remaining deliverables
 - To verify: WhatsApp rates on Meta's own pages; privacy level with a lawyer.
-- Remaining: video (owner), push of the mic work and document updates (needs the owner's yes), submission.
+- Remaining: video (owner) and submission.
 
 ## Comax research (2026-12-29, third-party pages only, unverified)
 For integration after the pilot. The prototype and spec use exported CSV files.

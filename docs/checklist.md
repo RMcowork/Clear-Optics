@@ -10,7 +10,7 @@ Status on 2026-12-31. **Done** = there is evidence in the repo. **Partial** = so
 | GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). 312 tests pass, and [a workflow](../.github/workflows/tests.yml) runs them on each push. |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
-| Demo video, up to 5 minutes | Done | [demo.mp4](demo.mp4), 1:48: requests 1 and 3 on the running prototype, Hebrew computer voice |
+| Demo video, up to 5 minutes | Done | [Video on Google Drive](https://drive.google.com/file/d/1Bt2wmj30277eHxzEPchLtFnGkAVBtHOP/view?usp=sharing), 1:48: requests 1 and 3 on the running prototype, Hebrew computer voice |
 | On the personal page: repo link, other links, files | Open | Owner |
 
 ## 2. Grading

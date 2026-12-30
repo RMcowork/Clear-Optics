@@ -2,7 +2,7 @@
 
 A prototype for a course assignment. The client, Optica Tzalul, its people and all data are **fictional**.
 
-**[Demo video](docs/demo.mp4)** (1:48, Hebrew, computer voice): the weekly renewal list and the frame transfer agent.
+**[Demo video](https://drive.google.com/file/d/1Bt2wmj30277eHxzEPchLtFnGkAVBtHOP/view?usp=sharing)** (1:48, Hebrew, computer voice): the weekly renewal list and the frame transfer agent.
 
 <div dir="rtl">
 
@@ -348,7 +348,6 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 | `Dockerfile`, `compose.yaml` | Run the demo in a container |
 | `.env.example`, [docs/whatsapp-templates.md](docs/whatsapp-templates.md) | WhatsApp settings and the templates to submit |
 | [docs/spec.md](docs/spec.md) | Specification, Hebrew |
-| [docs/demo.mp4](docs/demo.mp4) | Demo video |
 | [docs/rollout-90.md](docs/rollout-90.md) | 90-day plan, Hebrew |
 | `docs/plan.md` | Phase 1 analysis and subtasks |
 | `docs/checklist.md` | Each requirement and where it is met |

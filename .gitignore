@@ -8,3 +8,5 @@ __pycache__/
 .claude/
 var/
 graphify-out/
+# Video preparations stay local; only the final video is published.
+docs/demo-script.md

@@ -347,7 +347,6 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 | `.env.example`, [docs/whatsapp-templates.md](docs/whatsapp-templates.md) | WhatsApp settings and the templates to submit |
 | [docs/spec.md](docs/spec.md) | Specification, Hebrew |
 | [docs/rollout-90.md](docs/rollout-90.md) | 90-day plan, Hebrew |
-| [docs/demo-script.md](docs/demo-script.md) | Demo video script, Hebrew |
 | `docs/plan.md` | Phase 1 analysis and subtasks |
 | `docs/checklist.md` | Each requirement and where it is met |
 | `PROJECT_STATUS.md` | Handoff notes for the next work session |

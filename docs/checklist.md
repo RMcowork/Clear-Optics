@@ -10,7 +10,7 @@ Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = so
 | GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All work up to commit 02b7e22 is pushed (2026-12-30), including the mic button and the updated documents; a fresh anonymous clone passed 304 tests. |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
-| Demo video, up to 5 minutes | Open | Script for all three requests and the admin screens in [demo-script.md](demo-script.md) (planned 4:50, not timed aloud); the owner records |
+| Demo video, up to 5 minutes | Open | Not yet recorded; the owner adds the final video |
 | On the personal page: repo link, other links, files | Open | Owner |
 
 ## 2. Grading
@@ -21,7 +21,7 @@ Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = so
 | 20% | Full specification | `docs/spec.md` | Done |
 | 20% | Architecture, cost, risks | spec §6, §7, §9 | Done; WhatsApp rates unverified |
 | 15% | Rollout and measurement | `docs/rollout-90.md`, spec §12 | Done |
-| 10% | Clarity to the client | Hebrew screen, spec summary, demo script | Demo video open |
+| 10% | Clarity to the client | Hebrew screen, spec summary, demo video | Demo video open |
 
 ## 3. The client's requests
 

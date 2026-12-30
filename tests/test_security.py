@@ -113,7 +113,7 @@ class Documents(unittest.TestCase):
     def test_links_and_cited_tests_exist(self):
         tests = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "tests").glob("*.py"))
         for name in ["README.md", "docs/checklist.md", "docs/spec.md",
-                     "docs/rollout-90.md", "docs/demo-script.md"]:
+                     "docs/rollout-90.md"]:
             path = ROOT / name
             text = path.read_text(encoding="utf-8")
             for link in re.findall(r"\]\(([^)#]+)\)", text):

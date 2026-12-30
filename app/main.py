@@ -5,8 +5,9 @@
 
 WhatsApp is set in .env (see .env.example): WHATSAPP_MODE off, test or live.
 
-Login codes are made up at start-up and printed in the terminal. This is a demo
-login, not production authentication.
+Everyone signs in with a shop (or the chain's management) and a personal code
+(app/users.py). The first start prints the admin's code; the admin issues the
+rest. There is no HTTPS, so this is still a demo login.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import argparse
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -23,14 +25,14 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import (db, drafting, eligibility, importer, orders, review, settings, templates, transfers,
-                 voice as speech, webhook as hooks, whatsapp)
+from app import (admin, agent, db, drafting, eligibility, importer, orders, review, settings, templates, transfers,
+                 users, voice as speech, webhook as hooks, whatsapp)
 
 WEB = Path(__file__).resolve().parent / "web"
 SESSION_SECONDS = 8 * 3600
@@ -48,6 +50,31 @@ VOICE_PROBLEMS = {
     "unavailable": "תמלול הקלטות לא זמין. כתבו את ההודעה.",
 }
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+# Who may open what. A path that is not listed here is refused (R-55).
+PUBLIC = ("/login", "/logout", "/static", "/webhook/whatsapp")
+STAFF = ("manager", "seller")
+ACCESS = (("/admin", ("admin",)), ("/log", ("admin", "manager")), ("/items", ("manager",)),
+          ("/chat", STAFF), ("/handoffs", STAFF), ("/transfers", STAFF))
+HOME = {"admin": "/admin", "manager": "/", "seller": "/chat"}
+SHELF_ANSWER = re.compile(r"/transfers/[^/]+/(confirm|missing)/?")
+
+
+async def whole_form(request: Request):
+    """Form() reads an empty value as absent, and "" means "no suggested time"."""
+    return await request.form()
+
+
+def under(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def roles_for(path: str) -> tuple:
+    if SHELF_ANSWER.fullmatch(path):
+        return ("manager",)             # R-57: a seller does not answer for the shelf
+    if path == "/":
+        return ("manager",)
+    return next((roles for prefix, roles in ACCESS if under(path, prefix)), ())
 
 REASONS = {"glasses": "בדיקת ראייה", "lenses": "עדשות מגע"}
 BLOCKED = {
@@ -67,7 +94,7 @@ DONE = {
     "sent_live": "ההודעה אושרה והועברה ל-WhatsApp אל הלקוח.",
     "skipped": "הלקוח דולג השבוע.",
     "restored": "הלקוח הוחזר לרשימה.",
-    "edited": "המשפט עודכן. בדקו את ההודעה ואשרו.",
+    "edited": "ההודעה עודכנה. בדקו אותה ואשרו.",
     "unsubscribed": "בקשת ההסרה נרשמה. לא תישלח יותר הודעה.",
 }
 ERRORS = {
@@ -75,6 +102,9 @@ ERRORS = {
     "already_handled": "כבר טיפלו בלקוח הזה.",
     "blocked": "אי אפשר לשלוח ללקוח הזה כרגע. הסיבה מופיעה בכרטיס.",
     "changed": "ההודעה השתנתה מאז שנפתח המסך. קראו אותה שוב ואשרו.",
+    "slot_taken": "המועד הזה כבר לא פנוי. בחרו מועד אחר. שום דבר לא נשמר.",
+    "bad_wording": "הנוסח הזה לא זמין. שום דבר לא נשמר.",
+    "no_room": "ההודעה ארוכה מדי עם המשפט הזה. קצרו אותו או בחרו נוסח אחר.",
     "send_failed": "ההודעה לא נשלחה: WhatsApp דחה אותה או שלא היה חיבור. הפרטים ביומן הפעולות.",
     "send_unknown": "לא ברור אם ההודעה נשלחה. בדקו בטלפון לפני ניסיון נוסף.",
     "send_unknown_live": "לא ברור אם ההודעה הגיעה ללקוח. כדי לא לשלוח פעמיים, היא לא תוצע שוב.",
@@ -94,6 +124,14 @@ ERRORS = {
 ACTIONS = {
     "list_created": "נוצרה רשימה",
     "login": "כניסה למערכת",
+    "user_added": "נוסף משתמש",
+    "user_code": "הונפק קוד חדש",
+    "user_disabled": "משתמש הושבת",
+    "user_enabled": "משתמש הופעל",
+    "shop_added": "נוסף סניף",
+    "shop_edited": "פרטי סניף עודכנו",
+    "data_imported": "נטענו קבצים מ-Comax",
+    "import_refused": "טעינת קבצים נדחתה",
     "login_locked": "הכניסה ננעלה לדקה (קוד שגוי)",
     "approved_and_sent_simulated": "אושרה ונשלחה (הדמיה)",
     "approved_and_sent_test": "אושרה ונשלחה לטלפון הבדיקה",
@@ -103,7 +141,7 @@ ACTIONS = {
     "send_blocked": "שליחה נחסמה",
     "skipped": "דולג",
     "restored": "הוחזר לרשימה",
-    "edited": "המשפט נערך",
+    "edited": "ההודעה נערכה",
     "edit_refused": "עריכה נדחתה",
     "unsubscribed": "ביקש הסרה",
     "order_status_answered": "נענתה שאלה על מצב הזמנה (הדמיה)",
@@ -117,24 +155,33 @@ ACTIONS = {
 }
 
 
+UPLOAD_LIMITS = {"/transfers/voice": (speech.MAX_AUDIO, VOICE_PROBLEMS["too_large"]),
+                 "/admin/data": (admin.MAX_UPLOAD, admin.TOO_LARGE)}
+
 def day(value) -> str:
     """2026-12-29 -> 29.12.2026"""
     value = date.fromisoformat(value) if isinstance(value, str) else value
     return f"{value.day}.{value.month}.{value.year}"
 
 
-def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=None,
-               sender=None, webhook=None, claude=None, voice=None) -> FastAPI:
-    """`codes` maps store_id to its login code. No `sender`: sending is simulated.
+def create_app(db_path: Path, codes: dict | None = None, as_of: date | None = None,
+               adapter=None, sender=None, webhook=None, claude=None, voice=None) -> FastAPI:
+    """Users are in the database. No `sender`: sending is simulated.
+
+    `codes` is for tests: {store_id: code} signs in as a manager of that shop,
+    {"admin": code} as the admin (users.seed).
 
     `webhook` (whatsapp.Webhook) adds the address Meta sends incoming messages to.
-    `claude` (transfers.ClaudeParser) and `voice` (voice.WhisperVoice) are optional
+    `claude` (agent.TransferAgent) and `voice` (voice.WhisperVoice) are optional
     helpers of the transfer agent.
     """
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
-    pages = Jinja2Templates(directory=WEB / "templates")
+    pages = Jinja2Templates(                # every template gets `user`, or None
+        directory=WEB / "templates",
+        context_processors=[lambda request: {"user": getattr(request.state, "user", None)}])
     pages.env.filters["day"] = day
+    app.state.pages = pages
     adapter = adapter or drafting.FakeAdapter()
     sessions: dict = {}
     wrong: dict = {}
@@ -153,17 +200,51 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
         finally:
             conn.close()
 
+    if codes:
+        with database() as conn:
+            users.seed(conn, codes)
+
     def session(request: Request):
-        found = sessions.get(request.cookies.get("session", ""))
-        return found if found and found["expires"] > time.time() else None
+        """The signed-in user, checked against the database on every request."""
+        token = request.cookies.get("session", "")
+        found = sessions.get(token)
+        if not found or found["expires"] <= time.time():
+            return None
+        with database() as conn:
+            row = conn.execute("SELECT * FROM users WHERE user_id = ? AND version = ?"
+                               " AND active = 1", (found["user_id"], found["version"])).fetchone()
+            shop = row and conn.execute("SELECT name FROM stores WHERE store_id = ?",
+                                        (row["store_id"],)).fetchone()
+        if not row or (row["role"] != "admin" and not shop):
+            sessions.pop(token, None)       # disabled, or a new code was issued
+            return None
+        found.update(name=row["name"], role=row["role"], store_id=row["store_id"],
+                     actor=f"user-{row['user_id']}",
+                     store_name=shop["name"] if shop else users.ADMIN_NAME)
+        request.state.user = {key: found[key] for key in ("name", "role", "store_name")}
+        return found
+
+    @app.middleware("http")
+    async def permissions(request: Request, call_next):
+        path = request.scope["path"]
+        if any(under(path, prefix) for prefix in PUBLIC):
+            return await call_next(request)
+        user = session(request)
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+        if user["role"] not in roles_for(path):
+            if path == "/" and request.method == "GET":
+                return RedirectResponse(HOME[user["role"]], status_code=303)
+            return HTMLResponse("<p dir='rtl'>אין לך הרשאה למסך הזה.</p>", status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
         length = request.headers.get("content-length", "")
-        if (request.method == "POST" and request.url.path == "/transfers/voice"   # not read yet
-                and (not length.isdigit() or int(length) > speech.MAX_AUDIO + 10_000)):
-            response = HTMLResponse(f"<p dir='rtl'>{VOICE_PROBLEMS['too_large']}</p>",
-                                    status_code=413)
+        limit, message = UPLOAD_LIMITS.get(request.url.path, (0, ""))
+        if (request.method == "POST" and limit                      # the body is not read yet
+                and (not length.isdigit() or int(length) > limit + 10_000)):
+            response = HTMLResponse(f"<p dir='rtl'>{message}</p>", status_code=413)
         else:
             response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
@@ -186,30 +267,36 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
 
     @app.post("/login")
     def login(request: Request, store_id: str = Form(""), code: str = Form("")):
-        if store_id not in codes:       # do not remember made-up store names
-            return login_page(request, "הקוד לא נכון. בדקו את הסניף ואת הקוד.", 401)
+        wrong_code = "הקוד לא נכון. בדקו את הסניף ואת הקוד."
+        with database() as conn:
+            known = store_id == users.ADMIN_LOGIN or conn.execute(
+                "SELECT 1 FROM stores WHERE store_id = ?", (store_id,)).fetchone()
+        if not known:                   # do not remember made-up store names
+            return login_page(request, wrong_code, 401)
         with guessing:
             count, locked_until = wrong.get(store_id, (0, 0.0))
             if locked_until > time.time():
                 return login_page(request, "יותר מדי ניסיונות. נסו שוב בעוד דקה.", 429)
-            right = hmac.compare_digest(codes[store_id].encode(), code.strip().encode())
-            locked = not right and count + 1 >= MAX_WRONG_CODES
-            if right:
+            with database() as conn:
+                found = users.authenticate(conn, store_id, code.strip())
+            locked = not found and count + 1 >= MAX_WRONG_CODES
+            if found:
                 wrong.pop(store_id, None)
             else:
                 wrong[store_id] = (0 if locked else count + 1,
                                    time.time() + LOCK_SECONDS if locked else 0.0)
-        if right or locked:
+        if found or locked:
             with database() as conn, conn:
-                review.log(conn, f"manager-{store_id}", store_id, "",
-                           "login" if right else "login_locked")
-        if not right:
-            return login_page(request, "הקוד לא נכון. בדקו את הסניף ואת הקוד.", 401)
+                review.log(conn, f"user-{found['user_id']}" if found else "system",
+                           "" if store_id == users.ADMIN_LOGIN else store_id, "",
+                           "login" if found else "login_locked")
+        if not found:
+            return login_page(request, wrong_code, 401)
         token = secrets.token_urlsafe(32)
-        sessions[token] = {"store_id": store_id, "actor": f"manager-{store_id}",
+        sessions[token] = {"user_id": found["user_id"], "version": found["version"],
                            "csrf": secrets.token_urlsafe(16),
                            "expires": time.time() + SESSION_SECONDS}
-        response = RedirectResponse("/", status_code=303)
+        response = RedirectResponse(HOME[found["role"]], status_code=303)
         response.set_cookie("session", token, max_age=SESSION_SECONDS, httponly=True,
                             samesite="strict")
         return response
@@ -221,11 +308,17 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
         response.delete_cookie("session")
         return response
 
-    def list_page(request, user, done="", error="", typed=None, status=200):
+    def list_page(request, user, done="", error="", typed=None, status=200, picked=None):
         with database() as conn:
             with building:
                 review.ensure_list(conn, user["store_id"], today(), adapter)
-            data = review.view(conn, user["store_id"], today())
+            data = review.view(conn, user["store_id"], today(), sender)
+        for item in data["items"] if picked else []:    # keep what the manager picked (U-08)
+            if item.item_id == picked[0]:
+                if picked[1] in [w["id"] for w in item.wordings]:
+                    item.wording = picked[1]
+                if picked[2] in [s["value"] for s in item.slots]:
+                    item.slot = picked[2]
         return pages.TemplateResponse(request, "index.html", {
             **data, "csrf": user["csrf"], "done": DONE.get(done, ""),
             "error": ERRORS.get(error, ""), "typed": typed or {}, "reasons": REASONS,
@@ -248,7 +341,7 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
 
     @app.post("/items/{item_id}/{action}")
     def act(request: Request, item_id: int, action: str, csrf: str = Form(""),
-            seen: str = Form(""), sentence: str = Form("")):
+            seen: str = Form(""), sentence: str = Form(""), form=Depends(whole_form)):
         user = session(request)
         if not user:
             return RedirectResponse("/login", status_code=303)
@@ -267,7 +360,8 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
                     review.restore(conn, actor, store, item_id, today())
                     done = "restored"
                 elif action == "edit":
-                    review.edit(conn, actor, store, item_id, sentence, today())
+                    review.edit(conn, actor, store, item_id, sentence, today(),
+                                form.get("wording"), form.get("slot"), sender)
                     done = "edited"
                 elif action == "unsubscribe":
                     review.unsubscribe(conn, actor, store, item_id, today())
@@ -279,7 +373,8 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
             except review.ActionError as refused:
                 if action == "edit":            # keep what the manager typed (U-08)
                     return list_page(request, user, error=refused.code,
-                                     typed={item_id: sentence}, status=422)
+                                     typed={item_id: sentence}, status=422,
+                                     picked=(item_id, form.get("wording"), form.get("slot")))
                 return RedirectResponse(f"/?error={refused.code}#top", status_code=303)
         anchor = "top" if action != "edit" else f"item-{item_id}"
         return RedirectResponse(f"/?done={done}#{anchor}", status_code=303)
@@ -339,14 +434,14 @@ def create_app(db_path: Path, codes: dict, as_of: date | None = None, adapter=No
         user = session(request)
         if not user:
             return RedirectResponse("/login", status_code=303)
-        with database() as conn:
+        with database() as conn:            # the admin's log: entries of no shop
             entries = review.audit_entries(conn, user["store_id"])
-            name = review.store_name(conn, user["store_id"])
         return pages.TemplateResponse(request, "log.html", {
-            "entries": entries, "store_name": name, "actions": ACTIONS,
+            "entries": entries, "store_name": user["store_name"], "actions": ACTIONS,
             "details": {**BLOCKED, **ERRORS, **orders.REASONS}})
 
     add_transfers(app, pages, database, session, claude, voice)
+    admin.add_admin(app, pages, database, session, today, Path(db_path).parent)
     if webhook:
         add_webhook(app, webhook, database, today, sender)
     return app
@@ -356,7 +451,8 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
     """Request 3's page and buttons (R-47 to R-53). The chat lives in the session."""
 
     def state(user) -> dict:
-        return user.setdefault("transfer", {"chat": [], "request": transfers.Request(),
+        return user.setdefault("transfer", {"chat": [], "shown": None,
+                                            "request": transfers.Request(),
                                             "message": ""})
 
     def say(user, who: str, text: str) -> None:
@@ -373,6 +469,20 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
             return None, HTMLResponse("Forbidden", status_code=403)
         return user, None
 
+    def card_of(conn, user, talk, catalog):
+        if talk["shown"] is not None:                       # Claude picked the frames
+            return transfers.card(conn, user["store_id"], talk["shown"], catalog)
+        return transfers.result(conn, user["store_id"], talk["request"], catalog)
+
+    def by_rules(conn, user, talk, message, catalog) -> str:
+        understood, ambiguous, source = transfers.understand(message, talk["request"], catalog)
+        found = transfers.result(conn, user["store_id"], understood, catalog)
+        asked = transfers.question(message, catalog) if source == "question" else ""
+        repeated = (source != "label" and not ambiguous and understood == talk["request"]
+                    and understood != transfers.Request())
+        talk["request"], talk["shown"] = understood, None
+        return transfers.answer(understood, ambiguous, found, asked, catalog, repeated)
+
     def back(anchor: str = "latest"):
         return RedirectResponse(f"/transfers#{anchor}", status_code=303)
 
@@ -383,8 +493,7 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
             return RedirectResponse("/login", status_code=303)
         talk = state(user)
         with database() as conn:
-            found = transfers.result(conn, user["store_id"], talk["request"],
-                                     transfers.Catalog.load(conn))
+            found = card_of(conn, user, talk, transfers.Catalog.load(conn))
             incoming, outgoing = transfers.tasks(conn, user["store_id"])
             name = review.store_name(conn, user["store_id"])
         message, talk["message"] = talk["message"], ""      # a transcript is offered once
@@ -407,13 +516,20 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
         talk = state(user)
         with database() as conn:
             catalog = transfers.Catalog.load(conn)
-            understood, ambiguous, source = transfers.understand(conn, message, talk["request"],
-                                                                 catalog, claude)
-            found = transfers.result(conn, user["store_id"], understood, catalog)
-        talk["request"] = understood
-        reply = transfers.answer(understood, ambiguous, found)
-        if source == "fallback":
-            reply += " (Claude לא היה זמין: זוהה לפי כללים.)"
+            turn, failed = None, False
+            if claude and message not in catalog.by_label:      # a button needs no model
+                try:
+                    turn = claude.reply(conn, user["store_id"], talk["chat"], message, catalog)
+                except agent.AgentFailed:
+                    failed = True
+            if turn:
+                talk["shown"] = turn.shown
+                talk["request"] = agent.known_about(turn.shown, catalog)
+                reply = turn.text
+            else:
+                reply = by_rules(conn, user, talk, message, catalog)
+                if failed:
+                    reply += " (Claude לא היה זמין: ענינו לפי כללים קבועים.)"
         say(user, "me", message)
         say(user, "agent", reply)
         return back()
@@ -547,6 +663,7 @@ def main(argv: list | None = None) -> int:
         # A database from an earlier version has no date on its lab orders.
         importer.fill_lab_dates(conn, args.data, args.as_of or date.today())
         importer.fill_inventory(conn, args.data)
+        admin_code = users.ensure_admin(conn)
         stores = conn.execute("SELECT store_id, name FROM stores ORDER BY store_id").fetchall()
         adapter = drafting.ClaudeAdapter() if args.real else drafting.FakeAdapter()
     except (importer.ImportAborted, drafting.AdapterMisconfigured) as error:
@@ -559,10 +676,12 @@ def main(argv: list | None = None) -> int:
         print("WHATSAPP_FALLBACK_STORE is not a store in the data", file=sys.stderr)
         return 1
 
-    codes = {s["store_id"]: f"{secrets.randbelow(1_000_000):06d}" for s in stores}
-    print("Login codes for this run:")
-    for s in stores:
-        print(f"  {s['store_id']}  {codes[s['store_id']]}  {s['name']}")
+    if admin_code:
+        print(f"First start. Admin code, shown once: {admin_code}")
+        print("Sign in as הנהלת הרשת and create the other users.")
+    else:
+        print("Sign in with your personal code. Admin code lost: python -m app.users"
+              " --new-admin-code")
     if config.mode == "test":
         print("WhatsApp TEST MODE: approved messages go to WHATSAPP_TEST_RECIPIENT only.")
     if config.mode == "live":
@@ -576,8 +695,8 @@ def main(argv: list | None = None) -> int:
     claude = None
     if extra.get("ANTHROPIC_API_KEY"):
         try:
-            claude = transfers.ClaudeParser(extra["ANTHROPIC_API_KEY"])
-            print("Transfer agent: Claude reads the messages. Each one is billed.")
+            claude = agent.TransferAgent(extra["ANTHROPIC_API_KEY"])
+            print("Transfer agent: Claude holds the chat. Each message is billed.")
         except ImportError:
             print("ANTHROPIC_API_KEY is set but 'anthropic' is not installed: using rules.")
     voice = speech.WhisperVoice.load(extra.get("WHISPER_MODEL") or speech.DEFAULT_MODEL,
@@ -585,7 +704,7 @@ def main(argv: list | None = None) -> int:
     print(f"Open http://127.0.0.1:{args.port}", flush=True)
 
     import uvicorn
-    uvicorn.run(create_app(args.db, codes, args.as_of, adapter, config.sender, config.webhook,
+    uvicorn.run(create_app(args.db, None, args.as_of, adapter, config.sender, config.webhook,
                            claude, voice),
                 host=args.host, port=args.port, log_level="warning")
     return 0

@@ -237,6 +237,29 @@ class Web(unittest.TestCase):
         self.assertNotIn(action, html)
         self.assertIn("✓ טופל", html)
 
+    def test_the_card_offers_wording_and_time_and_keeps_the_choice(self):
+        self.login()
+        html = self.page()
+        csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+        self.assertIn("<summary>עריכת ההודעה</summary>", html)
+
+        def card(html):     # the first card that offers both choices
+            return next(part for part in html.split('<article class="card ')
+                        if 'name="wording"' in part and 'name="slot"' in part)
+
+        before = card(html)
+        item = re.search(r'id="item-(\d+)"', before).group(1)
+        wording = re.findall(r'name="wording" value="([^"]+)"', before)[-1]
+        slot = re.findall(r'<option value="([^"]+)"', before)[-1]
+        status, headers, _ = self.browser.post(f"/items/{item}/edit", csrf=csrf, sentence="",
+                                               wording=wording, slot=slot)
+        self.assertEqual(status, 303)
+        after = next(part for part in self.page().split('<article class="card ')
+                     if f'id="item-{item}"' in part)
+        self.assertIn(f'value="{wording}" checked', after)
+        self.assertIn(f'<option value="{slot}" selected>', after)
+        self.assertEqual(after.count('type="submit">שמירה</button>'), 1)
+
     # Request 3: the transfer chat and its tasks.
 
     def all_stocked(self):
@@ -403,6 +426,110 @@ class Web(unittest.TestCase):
         self.browser.post("/logout")
         status, headers, _ = self.browser.get("/")
         self.assertEqual((status, headers["location"]), (303, "/login"))
+
+
+# The three levels: what each one sees. The routes themselves are tested in the back end's tests.
+@unittest.skipUnless(HAS_WEB, "web packages are not installed")
+class Levels(unittest.TestCase):
+    ADMIN = "99999999"
+
+    def setUp(self):
+        from app import db, importer, main, users
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "web.db"
+        conn = db.connect(self.path)
+        importer.import_data(conn, ROOT / "data", AS_OF)
+        self.app = main.create_app(self.path, {**CODES, "admin": self.ADMIN}, AS_OF)
+        _, self.seller_code = users.add(conn, "test", "נועה בדיקה", "seller", "S01")
+        conn.close()
+
+    def signed_in(self, store, code):
+        browser = Browser(self.app)
+        self.assertEqual(browser.post("/login", store_id=store, code=code)[0], 303)
+        return browser
+
+    def page(self, browser, url):
+        status, _, html = browser.get(url)
+        self.assertEqual(status, 200, url)
+        return html
+
+    def tabs(self, html):
+        nav = html.split('<nav class="tabs"')[1].split("</nav>")[0]
+        return re.findall(r'href="([^"]+)"', nav)
+
+    def csrf(self, html):
+        return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+    def test_login_offers_management_and_takes_an_8_digit_code(self):
+        html = self.page(Browser(self.app), "/login")
+        self.assertIn('<option value="admin">', html)
+        self.assertIn('maxlength="8"', html)
+        self.assertNotIn('<nav class="tabs"', html)
+
+    def test_each_level_has_its_own_tabs_and_is_named(self):
+        admin = self.signed_in("admin", self.ADMIN)
+        manager = self.signed_in("S01", CODES["S01"])
+        seller = self.signed_in("S01", self.seller_code)
+        screens = ["/admin", "/admin/stock", "/admin/users", "/admin/shops", "/admin/data", "/log"]
+        for url in screens:
+            html = self.page(admin, url)
+            self.assertEqual(self.tabs(html), screens)
+            self.assertIn(f'href="{url}" aria-current="page"', html)
+            self.assertIn("<strong>הנהלת הרשת</strong>", html)
+            self.assertIn('action="/logout"', html)
+        self.assertEqual(self.tabs(self.page(manager, "/")),
+                         ["/", "/chat", "/transfers", "/handoffs", "/log"])
+        for url in ("/chat", "/transfers", "/handoffs"):
+            html = self.page(seller, url)
+            self.assertEqual(self.tabs(html), ["/chat", "/transfers", "/handoffs"])
+            self.assertIn("נועה בדיקה", html)
+            self.assertIn("מוכרת", html)
+
+    def test_a_seller_waits_for_the_manager_to_answer(self):
+        asking = self.signed_in("S02", CODES["S02"])      # the branch that asks
+        from app import db
+
+        conn = db.connect(self.path)
+        with conn:
+            conn.execute("UPDATE inventory SET quantity = 2")
+        frame = conn.execute("SELECT frame_id FROM frames").fetchone()[0]
+        conn.close()
+        csrf = self.csrf(self.page(asking, "/transfers"))
+        asking.post("/transfers/create", csrf=csrf, frame_id=frame, from_store="S01")
+
+        seller = self.page(self.signed_in("S01", self.seller_code), "/transfers")
+        self.assertIn("מחכות לאישור מנהל/ת הסניף: 1", seller)
+        self.assertNotIn("/confirm", seller)
+        self.assertNotIn("/missing", seller)
+        manager = self.page(self.signed_in("S01", CODES["S01"]), "/transfers")
+        self.assertIn("/confirm", manager)
+        self.assertIn("/missing", manager)
+
+    def test_a_new_users_code_is_shown_once_and_works(self):
+        admin = self.signed_in("admin", self.ADMIN)
+        csrf = self.csrf(self.page(admin, "/admin/users"))
+        admin.post("/admin/users", csrf=csrf, name="דנה בדיקה", role="seller", store_id="S02")
+        html = self.page(admin, "/admin/users")
+        code = re.search(r'class="code"><bdi dir="ltr">(\d{8})</bdi>', html).group(1)
+        self.assertNotIn(code, self.page(admin, "/admin/users"))
+        self.signed_in("S02", code)
+
+    def test_the_other_admin_forms_reach_their_routes(self):
+        admin = self.signed_in("admin", self.ADMIN)
+        csrf = self.csrf(self.page(admin, "/admin/shops"))
+        admin.post("/admin/shops", csrf=csrf, name="אופטיקה צלול, סניף בדיקה", city="עפולה",
+                   km="40")
+        self.assertIn("סניף בדיקה", self.page(admin, "/admin/shops"))
+        stock = self.page(admin, "/admin/stock?size=54")
+        self.assertIn('<option value="54" selected>', stock)
+        self.assertIn('data-label="סניף חיפה"', stock)
+        self.assertIn("לא בזמן אמת", stock)
+        data = self.page(admin, "/admin/data")
+        self.assertIn('enctype="multipart/form-data"', data)
+        self.assertIn('name="files" type="file" accept=".csv,text/csv" multiple', data)
+        self.assertIn("אין חיבור חי ל-Comax", data)
 
 
 if __name__ == "__main__":

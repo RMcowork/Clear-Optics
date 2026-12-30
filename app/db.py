@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS list_items (
     slot_time   TEXT NOT NULL,
     status      TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'skipped', 'unsubscribed')),
     message     TEXT NOT NULL,
+    wording     TEXT NOT NULL DEFAULT 'standard',   -- chosen by the manager (R-63)
     UNIQUE (week_start, customer_id)
 );
 CREATE TABLE IF NOT EXISTS handoffs (
@@ -153,6 +154,29 @@ CREATE TABLE IF NOT EXISTS transfers (
     to_store    TEXT NOT NULL,
     status      TEXT NOT NULL CHECK (status IN ('waiting', 'confirmed', 'not_found')),
     decided_at  TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS shop_edits (         -- shops the admin added or changed (R-60)
+    store_id      TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    city          TEXT NOT NULL,
+    km_from_north INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS last_import (        -- the admin's latest upload (R-62)
+    id      INTEGER PRIMARY KEY CHECK (id = 1),
+    at      TEXT NOT NULL,
+    counts  TEXT NOT NULL,
+    rejects TEXT NOT NULL                       -- file, line and reason only
+);
+CREATE TABLE IF NOT EXISTS users (
+    user_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name      TEXT NOT NULL,
+    role      TEXT NOT NULL CHECK (role IN ('admin', 'manager', 'seller')),
+    store_id  TEXT NOT NULL,                -- '' for the chain's management
+    salt      TEXT NOT NULL,
+    code_hash TEXT NOT NULL,                -- scrypt; the code itself is not kept
+    active    INTEGER NOT NULL DEFAULT 1,
+    version   INTEGER NOT NULL DEFAULT 1,   -- raised to end the user's sessions
+    UNIQUE (store_id, name)
 );
 CREATE TABLE IF NOT EXISTS audit_log (
     entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -181,3 +205,5 @@ def _upgrade(conn) -> None:
     """Add columns that databases made by earlier versions do not have."""
     if "last_update" not in {row[1] for row in conn.execute("PRAGMA table_info(lab_orders)")}:
         conn.execute("ALTER TABLE lab_orders ADD COLUMN last_update TEXT NOT NULL DEFAULT ''")
+    if "wording" not in {row[1] for row in conn.execute("PRAGMA table_info(list_items)")}:
+        conn.execute("ALTER TABLE list_items ADD COLUMN wording TEXT NOT NULL DEFAULT 'standard'")

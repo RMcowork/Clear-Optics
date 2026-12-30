@@ -262,12 +262,31 @@ def load_file(conn, source: Source, rows: list, ctx: dict) -> FileResult:
     return result
 
 
-def import_data(conn, data_dir: Path, as_of: date) -> dict:
-    """Replace the source tables with the files in data_dir. Returns results by file."""
+def apply_shop_edits(conn) -> None:
+    """Shops the admin added or changed win over the export, and are never dropped."""
+    conn.execute(
+        "INSERT INTO stores SELECT * FROM shop_edits WHERE true ON CONFLICT(store_id) DO UPDATE"
+        " SET name = excluded.name, city = excluded.city, km_from_north = excluded.km_from_north")
+
+
+def _stock(conn) -> dict:
+    return {(r[0], r[1]): r[2] for r in conn.execute(
+        "SELECT frame_id, store_id, quantity FROM inventory")}
+
+
+def import_data(conn, data_dir: Path, as_of: date, uploaded: bool = False) -> dict:
+    """Replace the source tables with the files in data_dir. Returns results by file.
+
+    An uploaded file does not say when it was exported. If its stock is exactly
+    what is loaded already, the old stock time is kept, so that uploading the same
+    export again does not put moved frames back.
+    """
     files = {s.filename: read_rows(Path(data_dir) / s.filename, s.columns) for s in SOURCES}
     ctx: dict = {"as_of": as_of, "stock_time": file_time(Path(data_dir) / "inventory.csv")}
     results: dict = {}
     with conn:  # one transaction: commit on success, roll back on any error
+        before = _stock(conn) if uploaded else None
+        stock_time = uploaded and conn.execute("SELECT MAX(stock_time) FROM inventory").fetchone()[0]
         for table in reversed(db.SOURCE_TABLES):
             conn.execute(f"DELETE FROM {table}")
         conn.execute("DELETE FROM contact_blocks WHERE reason <> ?", (PERMANENT_BLOCK,))
@@ -278,8 +297,38 @@ def import_data(conn, data_dir: Path, as_of: date) -> dict:
                 ids = {r[0] for r in conn.execute(f"SELECT {key} FROM {source.table}")}
                 if source.table in ("stores", "customers") and not ids:
                     raise ImportAborted(f"{source.filename}: no usable rows")
+                if source.table == "stores":     # before the rows that refer to a shop
+                    apply_shop_edits(conn)
+                    ids = {r[0] for r in conn.execute("SELECT store_id FROM stores")}
                 ctx[source.table] = ids
+        if stock_time and _stock(conn) == before:
+            conn.execute("UPDATE inventory SET stock_time = ?", (stock_time,))
     return results
+
+
+def import_lab_orders(conn, data_dir: Path, as_of: date) -> dict:
+    """Replace only the orders, from the lab's daily file; the rest stays as loaded.
+
+    Of the contact blocks, only those this file made before are cleared (R-28).
+    A file with no usable row, or older than the loaded one, is refused: it would
+    hide open orders.
+    """
+    source = next(s for s in SOURCES if s.table == "lab_orders")
+    rows = read_rows(Path(data_dir) / source.filename, source.columns)
+    newest = "SELECT MAX(last_update) FROM lab_orders"
+    with conn:
+        ctx = {"as_of": as_of,
+               "customers": {r[0] for r in conn.execute("SELECT customer_id FROM customers")},
+               "stores": {r[0] for r in conn.execute("SELECT store_id FROM stores")}}
+        before = conn.execute(newest).fetchone()[0]
+        conn.execute("DELETE FROM lab_orders")
+        conn.execute("DELETE FROM contact_blocks WHERE reason = ?", (source.block_reason,))
+        result = load_file(conn, source, rows, ctx)
+        if not result.loaded:
+            raise ImportAborted(f"{source.filename}: no usable rows")
+        if before and conn.execute(newest).fetchone()[0] < before:
+            raise ImportAborted(f"{source.filename}: older than the loaded file")
+    return {source.filename: result}
 
 
 def fill_lab_dates(conn, data_dir: Path, as_of: date) -> int:

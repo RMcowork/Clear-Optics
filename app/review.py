@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from app import drafting, eligibility, templates, whatsapp
-from app.slots import Slot
+from app.slots import Slot, free_slots
 
 
 class ActionError(Exception):
@@ -49,6 +49,27 @@ class Item:
     token: str               # fingerprint of `message`
     blocked: str             # why it cannot be sent now, or ""
     unsubscribed: bool
+    wording: str             # id of the chosen wording (R-63)
+    wordings: list           # [{id, label}] the manager may pick
+    slot: str                # id of the suggested time, "" for none (R-64)
+    slots: list              # [{value, label}], "no time" first
+
+
+NO_TIME = "בלי מועד מוצע"
+
+
+def offered(reason: str, sender=None) -> list:
+    """The wordings that may be picked. Live: only those with a template at Meta."""
+    every = list(templates.WORDINGS[reason])
+    if getattr(sender, "mode", None) != "live":
+        return every
+    extra = getattr(sender, "extra", ())
+    return [w for w in every if w == templates.STANDARD or (reason, w) in extra]
+
+
+def _wording(row, sender) -> str:
+    """The saved choice, unless it may no longer be sent."""
+    return row["wording"] if row["wording"] in offered(row["reason"], sender) else templates.STANDARD
 
 
 def log(conn, actor, store_id, customer_id, action, detail="") -> None:
@@ -123,17 +144,21 @@ def _blocked(assessment, reason: str) -> str:
     return "" if assessment.candidate.reason == reason else "reason_changed"
 
 
-def _item(conn, row, name_of_store, assessment, unsubscribed, as_of) -> Item:
+def _item(conn, row, name_of_store, assessment, unsubscribed, as_of, sender, free) -> Item:
     customer = conn.execute("SELECT * FROM customers WHERE customer_id = ?",
                             (row["customer_id"],)).fetchone()
     first = customer["first_name"] if customer else ""
-    message = row["message"]
+    message, wording, slot_id = row["message"], row["wording"], row["slot_id"]
     blocked = ""
     if row["status"] in ("pending", "skipped"):
         blocked = _blocked(assessment, row["reason"])
+        wording = _wording(row, sender)
+        slot = _current_slot(conn, row, as_of)
+        slot_id = slot.slot_id if slot else ""
         if customer:
             _, message = templates.render(row["reason"], first, name_of_store, row["sentence"],
-                                          _current_slot(conn, row, as_of))
+                                          slot, wording)
+    choosing = row["status"] == "pending"
     phone = customer["phone"] if customer else ""
     return Item(
         item_id=row["item_id"], customer_id=row["customer_id"], status=row["status"],
@@ -143,14 +168,20 @@ def _item(conn, row, name_of_store, assessment, unsubscribed, as_of) -> Item:
         consent_date=customer["consent_date"] if customer else "",
         due_date=row["due_date"], sentence=row["sentence"], model=row["model"],
         message=message, token=fingerprint(message), blocked=blocked,
-        unsubscribed=row["customer_id"] in unsubscribed)
+        unsubscribed=row["customer_id"] in unsubscribed,
+        wording=wording, slot=slot_id,
+        wordings=[{"id": w, "label": templates.WORDINGS[row["reason"]][w]}
+                  for w in offered(row["reason"], sender)] if choosing else [],
+        slots=[{"value": "", "label": NO_TIME},
+               *({"value": s.slot_id, "label": templates.when_text(s)} for s in free)]
+        if choosing else [])
 
 
 def _assessments(conn, as_of: date) -> dict:
     return {a.customer_id: a for a in eligibility.assess(conn, as_of)}
 
 
-def view(conn, store_id: str, as_of: date) -> dict:
+def view(conn, store_id: str, as_of: date, sender=None) -> dict:
     """Everything the screen shows for one store this week."""
     week = eligibility.week_start(as_of)
     name = store_name(conn, store_id)
@@ -159,7 +190,8 @@ def view(conn, store_id: str, as_of: date) -> dict:
     rows = conn.execute(
         "SELECT * FROM list_items WHERE week_start = ? AND store_id = ? ORDER BY item_id",
         (week.isoformat(), store_id)).fetchall()
-    items = [_item(conn, r, name, assessed.get(r["customer_id"]), unsubscribed, as_of)
+    free = free_slots(conn, store_id, as_of)
+    items = [_item(conn, r, name, assessed.get(r["customer_id"]), unsubscribed, as_of, sender, free)
              for r in rows]
     saved = conn.execute("SELECT left_out FROM weekly_lists WHERE week_start = ? AND store_id = ?",
                          (week.isoformat(), store_id)).fetchone()
@@ -222,8 +254,9 @@ def approve(conn, actor: str, store_id: str, item_id: int, seen: str, as_of: dat
 
     customer = conn.execute("SELECT first_name, phone FROM customers WHERE customer_id = ?",
                             (row["customer_id"],)).fetchone()
-    variant, params, message = templates.call(row["reason"], customer["first_name"], name,
-                                              row["sentence"], _current_slot(conn, row, as_of))
+    variant, params, message = templates.call(
+        row["reason"], customer["first_name"], name, row["sentence"],
+        _current_slot(conn, row, as_of), _wording(row, sender))
     mode = getattr(sender, "mode", "test") if sender else "off"
     if mode == "live" and customer["phone"].startswith(whatsapp.FICTIONAL_PREFIX):
         with conn:
@@ -275,25 +308,59 @@ def restore(conn, actor: str, store_id: str, item_id: int, as_of: date) -> None:
         log(conn, actor, store_id, row["customer_id"], "restored")
 
 
-def edit(conn, actor: str, store_id: str, item_id: int, sentence: str, as_of: date) -> None:
-    """Replace the personal sentence. Empty means: send the plain template."""
+def edit(conn, actor: str, store_id: str, item_id: int, sentence: str, as_of: date,
+         wording: str | None = None, slot_id: str | None = None, sender=None) -> None:
+    """Change the personal sentence, the wording and the suggested time.
+
+    An empty sentence means the plain template; `slot_id` "" means no time. None
+    leaves that choice as it is. The fixed words are never taken from the screen.
+    """
     row = _row(conn, store_id, item_id, as_of)
     sentence = sentence.strip()
+    name = store_name(conn, store_id)
+    before_wording = _wording(row, sender)
+    before = _current_slot(conn, row, as_of)
+    wording = before_wording if wording is None else wording
+    if wording not in offered(row["reason"], sender):
+        raise ActionError("bad_wording")
+    slot = before
+    if slot_id is not None:
+        slot = next((s for s in free_slots(conn, store_id, as_of) if s.slot_id == slot_id), None)
+        if slot_id and not slot:
+            raise ActionError("slot_taken")
     if sentence:
         assessment = _assessments(conn, as_of).get(row["customer_id"])
         if assessment is None or assessment.candidate is None:
             raise ActionError("blocked")
-        data = drafting.DraftInput.from_candidate(assessment.candidate, store_name(conn, store_id))
+        data = drafting.DraftInput.from_candidate(assessment.candidate, name)
         brands = {r[0] for r in conn.execute("SELECT DISTINCT brand FROM frames")}
         problem = drafting.check_sentence(sentence, data, brands)          # R-13
+        if not problem:     # a sentence that does not fit would be dropped without a word
+            first = conn.execute("SELECT first_name FROM customers WHERE customer_id = ?",
+                                 (row["customer_id"],)).fetchone()["first_name"]
+            variant, _, _ = templates.call(row["reason"], first, name, sentence, slot, wording)
+            problem = "" if variant.endswith("_note") else "no_room"
         if problem:
             with conn:
                 log(conn, actor, store_id, row["customer_id"], "edit_refused", problem)
             raise ActionError(problem)
+
+    changes = []
+    if sentence != row["sentence"]:
+        changes.append(f"{row['sentence']} -> {sentence}")
+    labels = templates.WORDINGS[row["reason"]]
+    if wording != before_wording:
+        changes.append(f"נוסח: {labels[before_wording]} -> {labels[wording]}")
+    if slot != before:
+        said = [templates.when_text(s) if s else NO_TIME for s in (before, slot)]
+        changes.append(f"מועד: {said[0]} -> {said[1]}")
+    values = {"sentence": sentence, "wording": wording}
+    if slot_id is not None:
+        values.update(slot_id=slot.slot_id if slot else "", slot_date=slot.date if slot else "",
+                      slot_time=slot.time if slot else "")
     with conn:
-        _change(conn, row, ("pending",), sentence=sentence)
-        log(conn, actor, store_id, row["customer_id"], "edited",
-            f"{row['sentence']} -> {sentence}")
+        _change(conn, row, ("pending",), **values)
+        log(conn, actor, store_id, row["customer_id"], "edited", " · ".join(changes))
 
 
 def unsubscribe(conn, actor: str, store_id: str, item_id: int, as_of: date) -> None:
@@ -314,7 +381,10 @@ def unsubscribe(conn, actor: str, store_id: str, item_id: int, as_of: date) -> N
 
 
 def audit_entries(conn, store_id: str, limit: int = 200) -> list:
-    return conn.execute(
-        "SELECT a.*, c.first_name, c.last_name FROM audit_log a"
+    """Newest first. `actor` is the person's name where there is an account."""
+    rows = conn.execute(
+        "SELECT a.*, c.first_name, c.last_name, u.name AS person FROM audit_log a"
         " LEFT JOIN customers c USING (customer_id)"
+        " LEFT JOIN users u ON a.actor = 'user-' || u.user_id"
         " WHERE a.store_id = ? ORDER BY entry_id DESC LIMIT ?", (store_id, limit)).fetchall()
+    return [{**dict(row), "actor": row["person"] or row["actor"]} for row in rows]

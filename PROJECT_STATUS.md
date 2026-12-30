@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-29. Submission deadline: not yet given (72 hours from receipt).
+Updated 2026-12-30. Submission deadline: not yet given (72 hours from receipt).
 
 ## Stack and architecture
 Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.6 for one sentence per draft, with a fake adapter. Details: `docs/plan.md` section 4.
@@ -8,7 +8,7 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 ## Completed
 - Phase 1 analysis and plan: `docs/plan.md`
 - Specification in Hebrew: `docs/spec.md` (draft 0.1 then; 1.0 since subtask 8)
-- Business rules R-01 to R-53: `qa/business-rules.md`
+- Business rules R-01 to R-62: `qa/business-rules.md`
 
 - Plan approved by the owner: renewal list is the prototype.
 - Subtask 1, synthetic data: `scripts/generate_data.py`, `data/` (see `data/README.md`), `tests/test_data.py`, `tests/fixtures/customers_bad_rows.csv`.
@@ -47,17 +47,25 @@ Python, FastAPI, SQLite, server-rendered Hebrew HTML, unittest. Claude Sonnet 5.
 - Design pass, front end (owner's request, 2026-12-29): glasses mark and a weekly progress bar in the header, handled cards fold their message, action log grouped by day with Hebrew names, tap-to-call on staff cases, stronger focus ring and no faded cards. 183 tests pass on the Mac. List, login and log checked at 375px; staff cases and chat later at 1280px and 320px, in temporary Docker copies.
 - Request 3, transfer agent back end (owner's request "build text and whisper voice also", 2026-12-29, R-47 to R-53): `app/transfers.py`, `app/voice.py`, `app/settings.py`, routes `/transfers...` in `app/main.py`, tables `inventory` (filled into older databases at start-up) and `transfers`, `tests/test_transfers.py`, `evals/run_evals.py --transfers`. Claude (`claude-sonnet-5-6`) only if `ANTHROPIC_API_KEY` is set, else fixed rules. **No real Claude call.** Voice: the owner installed faster-whisper and `small`; every recording failed because av 19 rejects an argument faster-whisper 1.2.1 passes, so `requirements-voice.txt` now pins `av<19` (the front-end session saw av 18.1.1 transcribe a computer-made Hebrew voice; not rerun after the pin) and number words are read as digits. Rules score 30/30 on the sample messages, which were read before writing them, so not a held-out score. 223 tests pass on the Mac (221 earlier in a throwaway Docker copy), where the flow was tried over HTTP and the SDK's request was checked against a local stand-in. The page was not checked in a browser by the back-end session. `docs/security-check.md` predates this.
 - Request 3, transfer agent front end (2026-12-29): `transfers.html` (internal chat, voice-note upload, branch choice, tasks in both directions) and a fourth tab; two tests in `tests/test_web.py`. 221 tests pass on the Mac. Checked in the browser in a temporary Docker copy with a **fake transcriber** and rules mode: request, pick, task, the sending branch's "not there", next-branch offer and transcript prefill at 375px; layout at 1280px and 320px. Not checked: real Whisper, Claude mode, "on the shelf" in the browser (covered by tests), a real phone's file picker or recorder, opening the WhatsApp link.
+- Admin area, back end (owner's request "Start, all four", 2026-12-30, R-54 to R-62): roles admin, manager, seller with personal 8-digit codes (`app/users.py`, table `users`, `python -m app.users --new-admin-code`), server-side role check on every route; `/admin` overview and stock, user and shop management, upload of the nine CSVs (`app/admin.py`, tables `shop_edits`, `last_import`); `tests/test_admin.py`. The per-run shop codes are gone: an existing database prints a new admin code on its next start. Both rule evals pass; 248 tests passed in a throwaway Docker copy (removed), where admin recovery, user creation, shop add, upload, role limits, disable and restart were tried over HTTP (not in a browser). Not committed, not security-reviewed. The upload takes all nine files, or `lab_orders.csv` alone (added at the owner's request, 2026-12-30; tests only, not run in Docker).
+- Admin area, front end (2026-12-30): five `admin_*.html` screens, tabs per level and a signed-in line with sign-out in `_nav.html`, 8-digit code and management option in `login.html`, no confirm/missing buttons for a seller; five tests in `tests/test_web.py`. 253 tests pass on the Mac. Checked in a temporary Docker copy with made-up accounts: all five screens and the seller view at 375px, four at 1280px, three at 320px; adding a user and signing in with the shown code. Not checked in the browser: a real file upload, adding or editing a shop, disabling a user.
+- Wording and time choice, front end (2026-12-30): the card's edit section (now "עריכת ההודעה") has the sentence, a wording choice and a suggested time; one test in `tests/test_web.py`. 273 tests pass on the Mac. Checked at 375px in a temporary Docker copy: saving the short wording with no time changed the preview.
+- Docker times (reported by the front-end session, 2026-12-30): the image sets `TZ=Asia/Jerusalem`; records saved before that stay in UTC.
+- One banner on every screen (owner's request, 2026-12-30): logo, signed-in name and sign-out, screen title (`base.html`), then the level's tabs; managers and the admin now have a log tab; signed-in screens share one width. Edited the front end's templates, styles and two expectations in `tests/test_web.py`. Checked in the built-in browser at 320, 375 and 1280px; not on a real phone, seller screens by tests only.
+- The manager picks a wording (2-3 fixed texts per reason) and any free time or none (R-63, R-64; `app/templates.py`, `app/review.py`, `tests/test_choices.py`), saved by the existing edit action; older databases get a `wording` column on start. Live mode offers an extra wording only if its `WHATSAPP_TEMPLATE_*` name is set. 2026-12-30: 272 tests pass on the Mac; not tried in Docker, against Meta, or by me in a browser.
+- The transfer agent answers "which models / colours / sizes are there" from the catalog, without a model call, and says when a message added nothing (owner's report, 2026-12-30). 280 tests and the 30 transfer messages pass on the Mac; not tried in Docker.
+- With a key, the transfer chat is now a free-text Claude agent (owner's request, 2026-12-30): `app/agent.py`, read-only tools, buttons still open tasks; rules remain as fallback and replace the old one-shot parser. 289 tests and the 30 messages (rules) pass on the Mac. Real service, same day, owner's yes and key, Docker copy (since removed): 5 messages, 10 calls, about $0.05; tools used correctly and stock figures matched. `--transfers --real` not run.
 
 ## Current and next
-- Current: the 8 planned subtasks, then requests 2 and 3, WhatsApp test/live modes and voice notes are built. Pushed as commit 5207b93 on 2026-12-29 (73 files); a fresh anonymous clone passed 223 tests. Documents updated for all three requests on 2026-12-29 (spec 1.1, demo script, checklist).
+- Current: the 8 planned subtasks, then requests 2 and 3, WhatsApp test/live modes and voice notes are built. Pushed as commit 5207b93 on 2026-12-29 (73 files); a fresh anonymous clone passed 223 tests. The admin area and user levels (R-54 to R-62) were built on 2026-12-30: **not committed or pushed**. Wording and time choices on renewal cards added the same day, also not committed. Documents updated to match (spec 1.3, demo script, checklist); The transfer chat then became a free-text Claude agent with read-only tools (tried once against the real API), also not committed; 289 tests pass on the Mac.
 - First push 2026-12-29 (commit author: GitHub no-reply address). A fresh clone passed 107 tests then.
-- Open for the owner: record the video; submit; verify real Claude; try a real voice note; AI tools used outside Claude Code.
+- Open for the owner: record the video; submit; verify real Claude drafting; try a real voice note; AI tools used outside Claude Code.
 - Not built, proposed in spec §10 as a pre-pilot step: second Claude check of each sentence.
 - Verified 2026-12-29: API data not used for training without permission, and Claude models take text and images, not audio (platform.claude.com docs). Still unverified: WhatsApp rates (third party), Meta template variables, legal points (course material and a lawyer), price proposal assumptions.
 
 ## Notes for later subtasks
 - Sources: the assignment PDF alone defines what to deliver. Course files are a guide to good practice and to the spec's structure; do not copy their examples or templates into documents.
-- Claude has not been verified against the real service: tests use a stand-in client. The owner added a key to `.env` for the Docker app (billed per transfer message). Run the drafting eval for real: `python3 evals/run_evals.py --generate --real`.
+- Claude tests use a stand-in client; only the transfer chat has had a short real run, drafting has not. The owner added a key to `.env` for the Docker app (billed per transfer message). Run the drafting eval for real: `python3 evals/run_evals.py --generate --real`.
 - It uses server-side refusal fallbacks (`fallbacks="default"`); model from `CLEAR_OPTICS_MODEL`, default `claude-sonnet-5-6`.
 - Source tables are replaced on each import; all other tables are kept (no foreign key to customers).
 - Not imported: `transfer_messages.csv` (used by the transfer eval and tests), prescription columns (R-29).
@@ -76,7 +84,8 @@ Python 3.10+ (tested on 3.13.5). The screen needs `pip install -r requirements.t
     python3 -m app.importer --as-of 2026-12-29
     python3 -m app.eligibility --as-of 2026-12-29
     python3 -m app.drafting --as-of 2026-12-29 --store S01          # add --real to call Claude
-    python3 -m app.main --as-of 2026-12-29                             # manager screen, port 8000
+    python3 -m app.main --as-of 2026-12-29                             # the app, port 8000; first start prints the admin code
+    python3 -m app.users --new-admin-code                            # lost admin code
     # WhatsApp: fill .env (see .env.example); app.main and docker compose both read it
     python3 -m unittest discover -s tests -v
     python3 evals/run_evals.py            # add --holdout for the untuned set

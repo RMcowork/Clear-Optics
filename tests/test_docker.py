@@ -32,6 +32,10 @@ class Docker(unittest.TestCase):
         self.assertIn('"--as-of", "2026-12-29"', command)
         self.assertNotIn("--real", command)
 
+    def test_times_are_israel_time(self):
+        self.assertTrue(any(line.startswith("ENV ") and "TZ=Asia/Jerusalem" in line
+                            for line in lines("Dockerfile")))
+
     def test_settings_and_secrets_come_from_the_environment_only(self):
         secret = re.compile(r"^(WHATSAPP_\w+|ANTHROPIC_API_KEY|WHISPER_MODEL):")
         passed = [line for line in lines("compose.yaml") if secret.match(line)]

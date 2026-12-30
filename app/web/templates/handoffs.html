@@ -1,14 +1,12 @@
 {% extends "base.html" %}
 {% block title %}פניות לצוות · {{ store_name }}{% endblock %}
 {% block page %}list{% endblock %}
+{% set tab = '/handoffs' %}
+{% block heading %}פניות לצוות{% endblock %}
+{% block banner %}
+  <p class="sub">{{ store_name|replace('אופטיקה צלול, ', '') }}</p>
+{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>פניות לצוות</h1>
-    <p class="sub">{{ store_name }}</p>
-  </div>
-</header>
-{% with current='/handoffs' %}{% include "_nav.html" %}{% endwith %}
 
 <p class="notice">כאן פניות מלקוחות ומהשיחה לדוגמה. מהמסך הזה לא נשלחת שום הודעה: אם צריך לענות, שלחו ללקוח בעצמכם.</p>
 

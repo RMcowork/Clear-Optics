@@ -25,11 +25,12 @@ Needs Docker with Compose (tested with Docker Desktop on macOS).
 docker compose up --build
 ```
 
-The terminal prints a 6-digit login code for each store. Open <http://127.0.0.1:8000>, choose a store and enter its code. Ctrl+C stops the container.
+The first start prints the admin's code, once. Open <http://127.0.0.1:8000> and sign in as in [Users and chain management](#users-and-chain-management). Ctrl+C stops the container.
 
 - The port is published on this computer only. If 8000 is taken: `PORT=8010 docker compose up --build`, then open port 8010 (the printed address still says 8000).
+- Times on screen are Israel time. Entries saved by an earlier build stay in UTC, 2 or 3 hours behind.
 - The database and action log are kept between runs. `docker compose down -v` deletes them.
-- Started with `-d`? Read the codes with `docker compose logs app`.
+- Started with `-d`? Read the admin code with `docker compose logs app`.
 - Tests: `docker compose run --rm app python -m unittest discover -s tests`
 - Drafts are always simulated in the container. The transfer agent calls Claude (billed) only if `ANTHROPIC_API_KEY` is set in `.env` or your shell.
 
@@ -44,18 +45,46 @@ pip install -r requirements.txt
 python3 -m app.main --as-of 2026-12-29
 ```
 
-The terminal prints a 6-digit login code for each store. Open <http://127.0.0.1:8000>, choose a store and enter its code. Ctrl+C stops the server.
+The first start prints the admin's code, once. Open <http://127.0.0.1:8000> and sign in as below. Ctrl+C stops the server.
 
 - `--as-of 2026-12-29` matters: the sample data is dated around that day. Without it the lists change with the real date.
 - The database is created in `var/` on first run. For a fresh start add `--db var/another.db`.
 - `--port 8001` if 8000 is taken.
 - From a phone on the same Wi-Fi: add `--host 0.0.0.0` and browse to the computer's IP address. **There is no HTTPS**, so use this only with the sample data.
 
+## Users and chain management
+
+Everyone signs in with a shop (or **הנהלת הרשת**) and a personal 8-digit code.
+
+| Level | Shops | Can |
+|---|---|---|
+| הנהלת הרשת (admin) | All | Status of every shop, stock search, users, shops, data upload, log of admin actions. Approves nothing and sees no customer names |
+| מנהלת סניף (manager) | Own | Renewal list, order chat, transfers including "on the shelf", staff cases, log |
+| מוכרת (seller) | Own | Order chat, transfer requests, staff cases |
+
+1. Choose **הנהלת הרשת** and enter the code printed at the first start.
+2. In **משתמשים** add a manager for a shop. The code is shown once: copy it.
+3. Sign out, choose that shop and enter the code.
+
+Codes are stored only as hashes and survive restarts. A new code or a disabled user is signed out at once. The admin code is lost:
+
+```bash
+docker compose exec app python -m app.users --new-admin-code
+```
+
+With Python: `python3 -m app.users --new-admin-code`.
+
+**Data upload (נתונים).** Upload the nine exported files together, with the names in [data/README.md](data/README.md), or the daily `lab_orders.csv` on its own, up to 20 MB. All or nothing; the uploaded copies are deleted; removal requests are only ever added. This reads files: **there is no live connection to Comax**.
+
+- The lab file on its own replaces only the orders. It is refused if it has no usable row or is older than the loaded one. No other file is accepted on its own.
+- An uploaded file does not say when it was exported: a transfer confirmed between the export and the upload is taken to be in the stock figures already.
+- A shop added or edited on the screen wins over later exports. Shops cannot be deleted.
+
 ### Try this
 
-1. Log in as a store. Each card shows why the customer is listed, their consent date and the exact message.
+1. Sign in as a shop's manager. Each card shows why the customer is listed, their consent date and the exact message.
 2. **אישור ושליחה** sends that one message (simulated). There is no "approve all".
-3. Open **עריכת המשפט האישי**, type `יש הנחה השבוע` and save: it is refused.
+3. Open **עריכת ההודעה**, type `יש הנחה השבוע` and save: it is refused. There you can also pick another of the fixed wordings, another free time from the shop's calendar, or no time.
 4. **הלקוח ביקש הסרה** records a removal, immediately and for good.
 5. Open the action log to see who did what, and when.
 6. At the bottom of the list, see how many customers were left out and why.
@@ -64,7 +93,7 @@ The terminal prints a 6-digit login code for each store. Open <http://127.0.0.1:
 
 A chat page where you play the customer asking where their glasses are. Rules in code, no model, and nothing is sent from this page. Real incoming messages are described under WhatsApp below.
 
-1. Log in as a store and open **מצב הזמנה**.
+1. Sign in as a manager or seller and open **מצב הזמנה**.
 2. Pick one of the sample phones (order in progress, ready, late, or a phone that is not on the order).
 3. Ask `איפה המשקפיים שלי?`. An answer gives the stage, the expected date and the day the lab's file is correct for.
 4. Try `יש לי שאלה על המרשם שלי`, or the late sample: the message goes to **פניות לצוות** with a summary, where you mark it done.
@@ -117,21 +146,23 @@ An internal chat for staff. Nothing is sent from it.
 
 1. Log in as a store, open **העברות** and write what you need, for example `צוקית 102 כסף`.
 2. The agent asks for what is missing (`54`), then lists the other branches with stock, nearest first.
-3. Press a branch to open a task.
+3. Press a branch to open a task. You can also ask which there are (`איזה דגמים יש?`, or colours, or sizes): the catalog's answer is listed, without any model.
 4. Log in as that branch: **יש, על המדף** or **אין על המדף**. After "not there", the asking store is offered the next branch.
 
 Rules R-47 to R-53. Stock is `data/inventory.csv`, less open and confirmed tasks.
 
-**Who reads the message.** By default, fixed rules: no network, no cost. With `ANTHROPIC_API_KEY` in `.env` (or your shell), Claude `claude-sonnet-5-6` reads it, **and every message is billed**; the page says which is in use. It gets the message with phone numbers, dates, prescription-like values and known customer names removed, and returns only model, colour and size. **This path has run only against a test stand-in, never against the real service.**
+**Who answers.** With `ANTHROPIC_API_KEY` in `.env` (or your shell), the chat is a free conversation with Claude `claude-sonnet-5-6`: write anything about frames, stock or your requests (`יש משהו כסוף ועדין במידה 52?`, `מה קורה עם הבקשה שלנו?`). It looks things up with read-only tools and puts buttons under its answer; only your press opens a request. **Every message is billed**, usually as a few calls, up to 300 calls a day. It gets your messages with phone numbers, dates, prescription-like values and known customer names removed, plus catalog, stock counts and branch names. Its wording is not checked by code. **Tried against the real service once** (2026-12-30, 5 messages in a Docker container): about 1 US cent and 1-5 seconds a message; stock figures matched the data, a lens question was referred to the optometrist, and it did not claim to open a request. Five messages are a smoke test, not a measure of accuracy.
+
+Without a key, or when Claude cannot answer, fixed rules read the message: no network, no cost. The page says which is in use.
 
 Score on the 30 sample messages:
 
 ```bash
 python3 evals/run_evals.py --transfers          # fixed rules: 30/30
-python3 evals/run_evals.py --transfers --real   # Claude, costs money, not run yet
+python3 evals/run_evals.py --transfers --real   # Claude, scores the buttons only; costs money, not run yet
 ```
 
-The rules were written after reading those messages, so 30/30 is **not** a measure of how they do on new ones. Numbers written as words (`חמישים וארבע`) are read as digits; an unknown colour or a misspelled brand with no model number gets a question. "Not" is understood only right before the value (`לא כסף`); other phrasings can be read the wrong way round, so the employee checks the frame name on the screen before pressing a branch.
+The fixed rules were written after reading those messages, so 30/30 is **not** a measure of how they do on new ones. Numbers written as words (`חמישים וארבע`) are read as digits; an unknown colour or a misspelled brand with no model number gets a question. "Not" is understood only right before the value (`לא כסף`); other phrasings can be read the wrong way round, so the employee checks the frame name on the screen before pressing a branch.
 
 **Voice notes (optional).** Speech is turned into text on your computer with faster-whisper, and the text waits in the box for you to check. Until it is set up, the page says voice is unavailable. The `small` model can misspell brand names, so check the text. It was tried with a computer-made Hebrew voice only, not with people speaking in a store.
 
@@ -155,7 +186,7 @@ The model is `small` unless `WHISPER_MODEL` says otherwise. Recordings up to 5 M
 Limits:
 
 - The removal before Claude is pattern matching. A name that is not in the customer file, or a prescription value said without a sign or the word מינוס or פלוס, would still reach it. The page asks staff not to write customer names.
-- Anyone with a store's login code can confirm for that store; managers have no separate login.
+- Only a manager of the sending branch can confirm; a seller cannot.
 - The listed stock is inaccurate at colour and size level, which is why the sending branch must confirm.
 - A transfer is not tracked after confirmation (shipping, arrival, cancelling).
 - A new stock file replaces the deductions of tasks decided before it was written (its file date).
@@ -188,8 +219,8 @@ With Python (after installing the requirements), `python3 -m app.main --as-of 20
 1. Meta business portfolio, developer account and an app with the WhatsApp product.
 2. **Test first.** In WhatsApp > API Setup, add your phone as a recipient (otherwise error 131030). Set `WHATSAPP_MODE=test`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_TEST_RECIPIENT` (country code, no leading zero). Send any message from your phone to the test number: free text is delivered only within 24 hours of that (error 131047).
 3. For live: register the business phone number, add a payment method (templates are billed) and create a permanent system-user token with `whatsapp_business_messaging` and `whatsapp_business_management`.
-4. Submit the eight templates exactly as written in [docs/whatsapp-templates.md](docs/whatsapp-templates.md) and wait for approval.
-5. Set `WHATSAPP_MODE=live`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_TEMPLATE_GLASSES`, `WHATSAPP_TEMPLATE_LENSES` and `WHATSAPP_TEMPLATE_LANGUAGE`. At start-up the app asks Meta for all eight and stops if one is missing, unapproved or worded differently.
+4. Submit the eight templates of the standard wording exactly as written in [docs/whatsapp-templates.md](docs/whatsapp-templates.md) and wait for approval. Each further wording you want the manager to be able to pick needs four more.
+5. Set `WHATSAPP_MODE=live`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_TEMPLATE_GLASSES`, `WHATSAPP_TEMPLATE_LENSES` and `WHATSAPP_TEMPLATE_LANGUAGE`. For a further wording also set its name (`WHATSAPP_TEMPLATE_GLASSES_SHORT`, `_GLASSES_WARM`, `_LENSES_SHORT`, `_LENSES_ORDER`); without it that wording is not offered. At start-up the app asks Meta for every configured template and stops if one is missing, unapproved or worded differently.
 6. Incoming messages (optional): set `WHATSAPP_VERIFY_TOKEN` (any phrase), `WHATSAPP_APP_SECRET` and `WHATSAPP_FALLBACK_STORE` (for example `S01`). Give Meta a public HTTPS address that forwards **only** `/webhook/whatsapp` to port 8000. In the app dashboard, under WhatsApp > Configuration, enter that address and the phrase, and subscribe to `messages`.
 
 **Automatic replies.** With the webhook configured and `WHATSAPP_MODE` test or live, a customer's own message is answered at once, to the number it came from. Test mode answers only `WHATSAPP_TEST_RECIPIENT`; off sends nothing. The app never starts a conversation this way. These are all the texts a customer can get, for the client to read in advance:
@@ -214,14 +245,14 @@ The first two answer a clear status question (one line per open order). The rest
 
 - **Template approval.** Meta may reject a template, especially the variable holding the free sentence.
 - **Public HTTPS** for the webhook. The app serves plain HTTP on this computer only.
-- **Real data.** The app reads CSV exports in our invented layout, and imports them only into an empty database. The Docker image carries the sample files; loading real ones needs work. Never put real exports in this repository.
+- **Real data.** The app reads CSV exports in our invented layout: the sample files into an empty database, later ones through the admin's upload screen. Real Comax exports need their layout mapped first. Never put real exports in this repository.
 - **The sample date.** Docker and the commands here fix the date at 2026-12-29. Live mode ignores it and uses today, so the sample data will not give a sensible list. Its fictional numbers are refused.
-- **User accounts.** Login is a code per store, printed at start-up. Do not expose the screens to the internet.
+- **HTTPS.** Accounts are personal, but codes and cookies travel unencrypted. Do not expose the screens to the internet.
 
 ### Limits
 
 - **"Sent" means Meta accepted the message, not that it arrived.** Delivery reports are ignored.
-- **The lab file is read once, into an empty database.** There is no daily refresh, so automatic answers grow stale. Each gives the file's date. Build the refresh before answering real customers.
+- **The lab file is refreshed only by hand,** on the upload screen. There is no daily feed, so automatic answers grow stale. Each gives the file's date. Build the feed before answering real customers.
 - A message that gets no automatic reply (off mode, another phone in test mode) waits in **פניות לצוות**, a status question with a suggested answer. Staff reply from their own WhatsApp.
 - A reply that fails is not retried. It is logged, and a status question goes to staff.
 - "הסר" is recorded at once.
@@ -248,7 +279,7 @@ Request 2 runs as a simulated chat and request 3 as an internal chat (see above)
 
 **Not built**
 - A WhatsApp connection for request 2 that has been run against Meta, and transfer requests taken from a real WhatsApp group. The plan is in [docs/rollout-90.md](docs/rollout-90.md).
-- A metrics screen for the chain manager.
+- A results screen for the chain manager (bookings against the control group). The admin overview shows work status only.
 - Reading replies to renewal messages, or booking the slot. A removal request is recorded by hand, except `הסר` typed in the order chat or received by the webhook.
 
 **Simulated, not connected**
@@ -261,9 +292,9 @@ Request 2 runs as a simulated chat and request 3 as an internal chat (see above)
 
 **Known limits**
 - **The sentence checks are a first filter, not a safety net.** On new sentences they missed 8 of 10 unsafe ones. The manager's approval is the real control.
-- Demo login only: printed codes, sessions in memory, no HTTPS.
+- Demo login only: no HTTPS, sessions in memory (a restart signs everyone out), and anyone who reaches the login page can lock a shop's (or the admin's) sign-in for a minute.
 - The webhook has not been through a security review ([docs/security-check.md](docs/security-check.md) predates it).
-- A suggested time is not reserved, so lists from different weeks could offer it again.
+- A suggested time is not reserved, so lists from different weeks could offer it again. A time the manager picks can also be on another customer's card.
 - Lists and logs are never deleted; the database is not encrypted.
 - With `--real` on a database whose list already exists, the old simulated sentences stay but the "simulated" notice disappears.
 - The limit of 40 per store is exercised only by tests; the sample lists have 4 to 9.
@@ -288,7 +319,7 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 
 | Path | What |
 |---|---|
-| `app/` | Import, eligibility, drafting, approval, order status, transfers and the web screens |
+| `app/` | Import, eligibility, drafting, approval, order status, transfers, users, the admin area and the web screens |
 | `tests/`, `evals/` | Tests and the sentence-check evals |
 | `Dockerfile`, `compose.yaml` | Run the demo in a container |
 | `.env.example`, [docs/whatsapp-templates.md](docs/whatsapp-templates.md) | WhatsApp settings and the templates to submit |
@@ -304,7 +335,7 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 - **Claude Code** in the Claude desktop app, mainly with **Claude Sonnet 5.6**: analysis, documents, sample-data generator, code, tests and reviews.
 - **Claude Haiku 5.5**: a few helper calls inside Claude Code.
 - Claude Code's web search and page reading (Comax and WhatsApp pricing research) and the Claude API documentation.
-- Inside the product: Claude, for one sentence per message and, with a key, for reading transfer requests (see above).
+- Inside the product: Claude, for one sentence per message and, with a key, for the transfer chat (see above).
 - Inside the product, optional: a Whisper speech model through faster-whisper.
 
 The author directed the work, approved each step and ran checks.

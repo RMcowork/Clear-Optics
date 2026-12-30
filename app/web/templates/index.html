@@ -1,19 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ store_name }} · חידושים{% endblock %}
 {% block page %}list{% endblock %}
-{% block content %}
+{% set tab = '/' %}
 {# Anything but "off" or "test" is shown as live: never claim by mistake that nothing is sent. #}
 {% set live = whatsapp_mode not in ('off', 'test') %}
-<header class="week{% if live %} live{% endif %}">
-  <div class="row">
-    <div>
-      {% include "_mark.html" %}
-      <h1>{{ store_name }}</h1>
-      <p class="sub">חידושים לשבוע {{ week_start|day }} עד {{ week_end|day }}</p>
-      {% if live %}<p class="live-tag">שליחה אמיתית ללקוחות</p>{% endif %}
-    </div>
-    <form method="post" action="/logout"><button class="link" type="submit">יציאה</button></form>
-  </div>
+{% block banner_class %}{% if live %}live{% endif %}{% endblock %}
+{% block heading %}חידושים{% endblock %}
+{% block banner %}
+  <p class="sub">{{ store_name|replace('אופטיקה צלול, ', '') }} · שבוע {{ week_start|day }} עד {{ week_end|day }}</p>
+  {% if live %}<p class="live-tag">שליחה אמיתית ללקוחות</p>{% endif %}
   {% if items %}
   <div class="row">
     <p>{% if counts['pending'] %}נשארו <strong>{{ counts['pending'] }}</strong> מתוך {{ items|length }}{% else %}<strong>סיימתם את הרשימה של השבוע</strong>{% endif %}</p>
@@ -21,8 +16,8 @@
   </div>
   <progress max="{{ items|length }}" value="{{ items|length - counts['pending'] }}" aria-label="כמה מהרשימה טופל"></progress>
   {% endif %}
-</header>
-{% with current='/' %}{% include "_nav.html" %}{% endwith %}
+{% endblock %}
+{% block content %}
 
 <p class="notice{% if live %} live{% endif %}">
   {% if live %}<strong>זו לא הדגמה.</strong> אישור שולח הודעת WhatsApp אמיתית לטלפון של הלקוח, ואי אפשר לבטל.
@@ -95,13 +90,42 @@
   <div class="more">
   {% if item.status == 'pending' %}
     <details {% if item.item_id in typed %}open{% endif %}>
-      <summary>עריכת המשפט האישי</summary>
+      <summary>עריכת ההודעה</summary>
       <form method="post" action="/items/{{ item.item_id }}/edit#item-{{ item.item_id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {% if item.item_id in typed %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
         <label for="s{{ item.item_id }}">משפט אישי (אפשר להשאיר ריק)</label>
         <textarea id="s{{ item.item_id }}" name="sentence" rows="3" maxlength="120">{{ typed.get(item.item_id, item.sentence) }}</textarea>
-        <button type="submit">שמירה</button>
+
+        {# A choice with one option is no choice: keep its value without showing it. #}
+        {% set wordings = item.wordings|default([]) %}
+        {% if wordings|length > 1 %}
+        <fieldset>
+          <legend>נוסח</legend>
+          {% for wording in wordings %}
+          <label class="pick">
+            <input type="radio" name="wording" value="{{ wording.id }}"{% if wording.id == item.wording %} checked{% endif %}>
+            <span>{{ wording.label }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% elif wordings %}
+        <input type="hidden" name="wording" value="{{ item.wording }}">
+        {% endif %}
+
+        {% set slots = item.slots|default([]) %}
+        {% if slots|length > 1 %}
+        <label for="t{{ item.item_id }}">מועד מוצע לבדיקה</label>
+        <select id="t{{ item.item_id }}" name="slot">
+          {% for slot in slots %}
+          <option value="{{ slot.value }}"{% if slot.value == item.slot %} selected{% endif %}>{{ slot.label }}</option>
+          {% endfor %}
+        </select>
+        {% elif slots %}
+        <input type="hidden" name="slot" value="{{ item.slot }}">
+        {% endif %}
+
+        <button class="primary" type="submit">שמירה</button>
       </form>
     </details>
   {% endif %}
@@ -131,5 +155,4 @@
     {% endfor %}
   </ul>
 </section>
-<p><a href="/log">יומן פעולות</a></p>
 {% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}חנויות · הנהלת הרשת{% endblock %}
+{% block page %}admin{% endblock %}
+{% set tab = '/admin/shops' %}
+{% block heading %}חנויות{% endblock %}
+{% block banner %}
+  <p class="sub">כל הסניפים</p>
+{% endblock %}
+{% block content %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+{% if message %}<p class="flash" role="status">{{ message }}</p>{% endif %}
+
+<p class="meta">המרחק בק״מ מהקצה הצפוני קובע איזה סניף מוצע ראשון להעברה.</p>
+{% macro fields(key, shop) %}
+    <label for="name-{{ key }}">שם הסניף</label>
+    <input id="name-{{ key }}" name="name" required maxlength="80" value="{{ shop.name if shop else '' }}">
+    <label for="city-{{ key }}">עיר</label>
+    <input id="city-{{ key }}" name="city" required maxlength="40" value="{{ shop.city if shop else '' }}">
+    <label for="km-{{ key }}">מרחק בק״מ</label>
+    <input id="km-{{ key }}" name="km" type="number" min="0" max="1000" step="any" inputmode="decimal" required dir="ltr" value="{{ shop.km if shop else '' }}">
+{% endmacro %}
+
+<details class="card">
+  <summary>הוספת סניף</summary>
+  <form method="post" action="/admin/shops">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ fields('new', none) }}
+    <button class="primary" type="submit">הוספה</button>
+  </form>
+</details>
+
+<div class="cards">
+{% for shop in shops %}
+<article class="card">
+  <h2>{{ shop.name }}</h2>
+  <p class="meta">{{ shop.city }}, משתמשים פעילים: {{ shop.users_active }}</p>
+  <details>
+    <summary>עריכה</summary>
+    <form method="post" action="/admin/shops/{{ shop.store_id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {{ fields(shop.store_id, shop) }}
+      <button class="primary" type="submit">שמירה</button>
+    </form>
+  </details>
+</article>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}נתונים · הנהלת הרשת{% endblock %}
+{% block page %}admin{% endblock %}
+{% set tab = '/admin/data' %}
+{% block heading %}נתונים{% endblock %}
+{% block banner %}
+  <p class="sub">כל הסניפים</p>
+{% endblock %}
+{% block content %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+{% if message %}<p class="flash" role="status">{{ message }}</p>{% endif %}
+
+<p class="notice">כאן מעלים ידנית קבצים שיוצאו מ-Comax. אין חיבור חי ל-Comax: מה שהשתנה שם אחרי הייצוא לא מופיע כאן.</p>
+
+<form method="post" action="/admin/data" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="files">קבצי CSV</label>
+  <input id="files" name="files" type="file" accept=".csv,text/csv" multiple required>
+  <p class="meta">מעלים את כל תשעת הקבצים יחד, או את <bdi dir="ltr">lab_orders.csv</bdi> לבדו (הקובץ היומי מהמעבדה).</p>
+  <p class="meta">שמות הקבצים שאפשר להעלות:</p>
+  <p class="detail" dir="ltr">{% for name in allowed %}<bdi dir="ltr">{{ name }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <button class="primary" type="submit">העלאה</button>
+</form>
+
+<h2 class="group">הטעינה האחרונה</h2>
+{% if last_import %}
+<div class="card">
+  <p class="meta">{{ last_import.at[:10]|day }} בשעה <bdi dir="ltr">{{ last_import.at[11:16] }}</bdi></p>
+  <ul>
+    {% for count in last_import.counts %}<li><span>{{ count.label }}</span> <strong>{{ count.n }}</strong></li>{% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="card">עדיין לא הועלו קבצים מהמסך הזה.</p>
+{% endif %}
+
+{% if rejects %}
+{# The list is cut short by the server; the last import's counts hold the real number. #}
+{% set counted = (last_import.counts if last_import else [])|selectattr('label', 'equalto', 'שורות שנדחו')|list %}
+{% set total = counted[0].n if counted else rejects|length %}
+<h2 class="group">שורות שנדחו <span>({{ total }})</span></h2>
+{% if total > rejects|length %}<p class="meta">מוצגות {{ rejects|length }} הראשונות.</p>{% endif %}
+<ul class="card">
+  {% for reject in rejects %}
+  <li><span><bdi dir="ltr">{{ reject.file }}</bdi>, שורה {{ reject.row }}</span> <span>{{ reject.reason }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -1,14 +1,12 @@
 {% extends "base.html" %}
 {% block title %}יומן · {{ store_name }}{% endblock %}
 {% block page %}log{% endblock %}
+{% set tab = '/log' %}
+{% block heading %}יומן פעולות{% endblock %}
+{% block banner %}
+  <p class="sub">{{ store_name|replace('אופטיקה צלול, ', '') }}</p>
+{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>יומן פעולות</h1>
-    <p class="sub">{{ store_name }}</p>
-  </div>
-</header>
-{% with current='' %}{% include "_nav.html" %}{% endwith %}
 {% if not entries %}<p class="card">עדיין אין פעולות. כל אישור, דילוג ועריכה יופיעו כאן.</p>{% endif %}
 
 {% set people = {'system': 'המערכת', 'order-assistant': 'עוזר מצב ההזמנה'} %}

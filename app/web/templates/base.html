@@ -9,6 +9,26 @@
 </head>
 <body>
   <main id="top" class="{% block page %}{% endblock %}">
+    {# One banner for every screen: logo, who is signed in, the screen's name. #}
+    <header class="{% block banner_class %}{% endblock %}">
+      <div class="brand">
+        {% include "_mark.html" %}
+        {% block brand %}
+        <span class="name">אופטיקה צלול</span>
+        {% if user %}
+        {% set level = {'admin': 'הנהלת הרשת', 'manager': 'מנהלת סניף', 'seller': 'מוכרת'}.get(user.role, user.role) %}
+        <div class="me">
+          {# The first accounts are named after their level: say it once. #}
+          <p><strong>{{ user.name }}</strong>{% if user.name not in (level, 'מנהלת הסניף') %} <span class="meta">{{ level }}</span>{% endif %}</p>
+          <form method="post" action="/logout"><button class="link" type="submit">יציאה</button></form>
+        </div>
+        {% endif %}
+        {% endblock %}
+      </div>
+      <h1>{% block heading %}אופטיקה צלול{% endblock %}</h1>
+      {% block banner %}{% endblock %}
+    </header>
+    {% block nav %}{% include "_nav.html" %}{% endblock %}
     {% block content %}{% endblock %}
   </main>
 </body>

@@ -6,18 +6,18 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 
 | Item | Status | Evidence, and what is missing |
 |---|---|---|
-| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.1 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
-| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All three are pushed; a fresh clone passed the tests |
+| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.3 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
+| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All three are pushed; a fresh clone passed the tests. The admin area and user levels (our design) are not pushed yet |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
-| Demo video, up to 5 minutes | Open | Script for all three requests in [demo-script.md](demo-script.md) (planned 4:45, not timed aloud); the owner records |
+| Demo video, up to 5 minutes | Open | Script for all three requests and the admin screens in [demo-script.md](demo-script.md) (planned 4:50, not timed aloud); the owner records |
 | On the personal page: repo link, other links, files | Open | Owner |
 
 ## 2. Grading
 
 | Weight | Criterion | Where | Status |
 |---|---|---|---|
-| 35% | Working prototype | `app/`, `tests/` | Works locally; real Claude not run |
+| 35% | Working prototype | `app/`, `tests/` | Works locally; real Claude: transfer chat tried once, drafting not run |
 | 20% | Full specification | `docs/spec.md` | Done |
 | 20% | Architecture, cost, risks | spec §6, §7, §9 | Done; WhatsApp rates unverified |
 | 15% | Rollout and measurement | `docs/rollout-90.md`, spec §12 | Done |
@@ -29,7 +29,7 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 |---|---|
 | 1. Weekly renewal list, draft, suggested slot, manager approves | Done, with simulated sending and drafting. Optional WhatsApp test and live modes, never run against Meta |
 | 2. WhatsApp order status | Prototype: simulated chat with rules only, handoff to staff. Incoming webhook with fixed-text replies built, never connected to Meta. `tests/test_orders.py`, `tests/test_whatsapp.py` |
-| 3. Transfers between branches | Prototype: internal chat by text or voice note, stock by branch nearest first, task, sending branch confirms. Fixed rules by default (30/30 on sample messages read beforehand); Claude only with a key, not verified against the real service. Voice tried with a computer-made voice only. No WhatsApp group intake. `tests/test_transfers.py` |
+| 3. Transfers between branches | Prototype: internal chat by text or voice note, stock by branch nearest first, task, sending branch confirms. Fixed rules by default (30/30 on sample messages read beforehand); with a key, a free-text Claude agent with read-only tools, tried once against the real service (5 messages), accuracy not measured. Voice tried with a computer-made voice only. No WhatsApp group intake. `tests/test_transfers.py` |
 
 ## 4. Constraints
 
@@ -37,7 +37,7 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 |---|---|---|
 | Comax stays; work from exported files | Done | `app/importer.py`, `tests/test_import.py`. The column layout is ours |
 | Manager approves every proactive message | Done | R-11, `tests/test_review.py`: `test_nothing_is_sent_by_opening_the_list` |
-| Manager approves every frame transfer | Partly | Nothing moves without the sending store's confirmation (`test_only_the_sending_store_decides_and_only_once`); any user of that store's code can confirm, managers have no separate login |
+| Manager approves every frame transfer | Partly | Nothing moves without the sending store's confirmation (`test_only_the_sending_store_decides_and_only_once`); only a manager of the sending branch can, a seller cannot (`test_a_seller_asks_for_a_frame_but_cannot_answer_for_the_shelf`) |
 | Running cost up to ₪7,000 a month | Partial | Estimate of about ₪600 (request 1) and ₪1,150 (all three), spec §7. WhatsApp rates unverified |
 | Phone only, learnable in 10 minutes | Partial | Checked in a browser at phone width. Not tried by a store manager or on a real phone |
 | No advice on number, lens or treatment | Partial | System prompt and checks (`evals/`). The checks miss new phrasings, so approval is the control. In the simulated order chat such a question is handed to staff for the optometrist; replies to renewal messages are not read |
@@ -87,7 +87,7 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 
 | Item | Who |
 |---|---|
-| Run the real Claude path once | Owner signs in |
+| Run the real Claude drafting path once | Owner signs in |
 | Choose: second Claude check, or pre-approved sentences | Owner |
 | Read the Hebrew documents and confirm the assumptions | Owner |
 | Record the video, submit | Owner |

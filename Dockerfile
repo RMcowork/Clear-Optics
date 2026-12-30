@@ -1,6 +1,7 @@
 # Demo container: simulated drafts and simulated sending, sample data only.
 FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# TZ: times on screen are the shops' time, not the container's default UTC.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=Asia/Jerusalem
 WORKDIR /srv
 COPY requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements.txt

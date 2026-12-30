@@ -38,7 +38,7 @@ h2.group span { color: var(--soft); font-weight: 400; }
 p { margin: 8px 0; }
 a { color: var(--brand); }
 bdi { white-space: nowrap; }
-header, .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sub, .meta { color: var(--soft); font-size: .92rem; margin: 4px 0; }
 header {
   color: var(--on-navy);
@@ -49,9 +49,11 @@ header {
 }
 header h1, header button.link { color: var(--on-navy); }
 header :focus-visible { outline-color: var(--on-navy); }
-header.week { display: block; }
-header.week p { margin: 4px 0 0; }
-.mark { display: block; margin-bottom: 6px; color: var(--brass); }
+header p { margin: 4px 0 0; }
+.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #31496b; }
+.brand .name { font-weight: 700; }
+.mark { display: block; color: var(--brass); }
+main.login .brand { border: 0; padding: 0; margin-bottom: 6px; }
 progress {
   display: block;
   width: 100%;
@@ -132,6 +134,7 @@ button.primary.live { background: var(--bad-ink); border-color: var(--bad-ink); 
 
 .more { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 16px; font-size: .92rem; }
 .more details[open] { flex-basis: 100%; }
+.more button.primary { margin-top: 12px; }
 a.call { display: inline-flex; align-items: center; gap: .3em; min-height: 44px; font-weight: 600; }
 
 .log { list-style: none; padding-block: 4px; }
@@ -148,7 +151,7 @@ button.choice { margin-top: 8px; text-align: start; }
 button.choice strong, button.choice .meta { display: block; margin: 0; font-weight: 600; }
 button.choice .meta { font-weight: 400; }
 
-.tabs { display: flex; gap: 6px; margin: 10px 0; }
+.tabs { display: flex; gap: 4px; margin: 10px 0; }
 .tabs a {
   flex: 1;
   display: flex;
@@ -189,24 +192,59 @@ label.pick strong, label.pick .meta { display: block; margin: 0; }
 .who { color: var(--soft); font-size: .85rem; margin: 0; }
 .who.reply { text-align: end; }
 
+.me { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
+.me p { margin: 0; font-size: .92rem; }
+.me .meta { color: var(--on-navy-soft); margin: 0; }
+.me button { min-height: 44px; padding-inline: 4px; font-size: .92rem; }
+.card progress, .card progress::-webkit-progress-bar { background: var(--line); }
+details.card > summary { font-weight: 600; padding-block: 4px; }
+.figures { display: grid; gap: 8px; margin-bottom: 12px; }
+.figures li { justify-content: flex-start; align-items: baseline; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.figures strong { font-size: 1.5rem; min-width: 2ch; color: var(--navy); }
+.new-code { border: 3px solid var(--brass); background: var(--warn); text-align: center; }
+.code { font: 700 2rem/1.3 ui-monospace, Menlo, monospace; letter-spacing: .15em; overflow-wrap: anywhere; user-select: all; }
+
+/* Stock: one block per frame on a phone, a table with a column per branch when wide. */
+.stock { display: block; width: 100%; border-collapse: collapse; }
+.stock thead { display: none; }
+.stock tbody { display: block; }
+.stock tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.stock th[scope=row] { grid-column: 1 / -1; text-align: start; }
+.stock td { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.stock td::before { content: attr(data-label); font-weight: 400; }
+.stock td.none { color: var(--soft); font-weight: 400; }
+.stock td.total { color: var(--navy); }
+
 /* The base styles above are for a phone. Wider screens get more room. */
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .cards .card { margin: 0; }
 
+/* Every signed-in screen is equally wide, so the banner does not jump between tabs. */
 @media (min-width: 700px) {
-  main { padding-top: 32px; }
+  main { max-width: 760px; padding-top: 32px; }
   main.login { max-width: 440px; padding-top: 12vh; }
-  main.log, main.chat { max-width: 760px; }
 }
 @media (min-width: 900px) {
-  main.list { max-width: 1280px; padding-inline: 28px; }
+  main { max-width: 1100px; padding-inline: 28px; }
+  main.chat > :not(header, nav), main.log > :not(header, nav) { max-width: 760px; margin-inline: auto; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .left-out { max-width: 560px; margin-top: 24px; }
-  .tabs { max-width: 560px; }
-  main.transfers { max-width: 1100px; padding-inline: 28px; }
+  .tabs { max-width: 640px; }
   .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .board .cards { grid-template-columns: minmax(0, 1fr); }
   .board h2.group:first-child { margin-top: 0; }
+}
+@media (min-width: 900px) {
+  .figures { grid-template-columns: repeat(3, 1fr); }
+  .search { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; }
+  .search label { margin-top: 0; }
+  .search button.primary { margin: 0; }
+  .stock { display: table; background: var(--card); border: 1px solid var(--line); }
+  .stock thead { display: table-header-group; }
+  .stock tbody { display: table-row-group; }
+  .stock tr { display: table-row; }
+  .stock th, .stock td { display: table-cell; padding: 8px 12px; border-top: 1px solid var(--line); text-align: start; }
+  .stock td::before { content: none; }
 }
 @media (min-width: 1200px) {
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }

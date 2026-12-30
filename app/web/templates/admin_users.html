@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}משתמשים · הנהלת הרשת{% endblock %}
+{% block page %}admin{% endblock %}
+{% set tab = '/admin/users' %}
+{% block heading %}משתמשים{% endblock %}
+{% block banner %}
+  <p class="sub">כל הסניפים</p>
+{% endblock %}
+{% block content %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+{% if message %}<p class="flash" role="status">{{ message }}</p>{% endif %}
+
+{% if new_code %}
+<div class="card new-code" role="status">
+  <h2>הקוד של {{ new_code.name }}</h2>
+  <p class="code"><bdi dir="ltr">{{ new_code.code }}</bdi></p>
+  <p><strong>העתיקו אותו עכשיו ומסרו לעובד/ת.</strong> הקוד לא יוצג שוב.</p>
+</div>
+{% endif %}
+
+<details class="card"{% if error %} open{% endif %}>
+  <summary>הוספת משתמש</summary>
+  <form method="post" action="/admin/users">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="name">שם</label>
+    <input id="name" name="name" required maxlength="30" autocomplete="off">
+    <label for="role">רמה</label>
+    <select id="role" name="role" required>
+      {% for role in roles %}<option value="{{ role.id }}"{% if role.id == 'seller' %} selected{% endif %}>{{ role.label }}</option>{% endfor %}
+    </select>
+    <label for="store_id">סניף</label>
+    <select id="store_id" name="store_id">
+      {% for shop in shops %}<option value="{{ shop.store_id }}">{{ shop.name }}</option>{% endfor %}
+      <option value="">ללא סניף (הנהלה)</option>
+    </select>
+    <p class="meta">אחרי ההוספה יוצג קוד אישי, פעם אחת.</p>
+    <button class="primary" type="submit">הוספה</button>
+  </form>
+</details>
+
+<div class="cards">
+{% for account in users %}
+<article class="card{% if not account.active %} done{% endif %}">
+  <h2 id="user-{{ account.user_id }}">{{ account.name }}</h2>
+  <p class="meta">{{ account.role_label }}{% if account.store_name %}, {{ account.store_name }}{% endif %}</p>
+  {% if not account.active %}<p class="state">מושבת</p>{% endif %}
+  <div class="actions">
+    <form method="post" action="/admin/users/{{ account.user_id }}/code">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" aria-describedby="user-{{ account.user_id }}">קוד חדש</button>
+    </form>
+    <form method="post" action="/admin/users/{{ account.user_id }}/{{ 'disable' if account.active else 'enable' }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button{% if account.active %} class="danger"{% endif %} type="submit" aria-describedby="user-{{ account.user_id }}">{{ 'השבתה' if account.active else 'הפעלה' }}</button>
+    </form>
+  </div>
+</article>
+{% else %}
+<p class="card">אין עדיין משתמשים.</p>
+{% endfor %}
+</div>
+{% endblock %}

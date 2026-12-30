@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block title %}העברות · {{ store_name }}{% endblock %}
 {% block page %}transfers{% endblock %}
+{% set tab = '/transfers' %}
+{% block heading %}העברת מסגרות{% endblock %}
+{% block banner %}
+  <p class="sub">{{ store_name|replace('אופטיקה צלול, ', '') }}</p>
+{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>העברת מסגרות</h1>
-    <p class="sub">{{ store_name }}</p>
-  </div>
-</header>
-{% with current='/transfers' %}{% include "_nav.html" %}{% endwith %}
 
 {# Anything but "claude" is described as no AI, so the page never claims more than it does. #}
 <p class="notice">
-  {% if agent_mode == 'claude' %}Claude עוזר להבין את ההודעות.{% else %}הסוכן עובד לפי כללים קבועים, בלי AI.{% endif %}
+  {% if agent_mode == 'claude' %}Claude עונה על ההודעות. תשובה יכולה לקחת כמה שניות.{% else %}הסוכן עובד לפי כללים קבועים, בלי AI.{% endif %}
   מכאן לא נשלחת שום הודעה. אל תכתבו ואל תגידו שמות של לקוחות.
 </p>
 
+{# A seller asks for frames; only the manager says whether one is on the shelf. #}
+{% set decides = not (user is defined and user and user.role == 'seller') %}
 {% if waiting_count %}
-<p class="flash"><a href="#incoming">מחכות לאישור שלכם: {{ waiting_count }}</a></p>
+<p class="flash"><a href="#incoming">{{ 'מחכות לאישור שלכם' if decides else 'מחכות לאישור מנהל/ת הסניף' }}: {{ waiting_count }}</a></p>
 {% endif %}
 
 <div class="board">
@@ -25,7 +25,7 @@
   <div class="talk">
     {% if not chat %}
     <p class="who reply">הסוכן</p>
-    <p class="bubble reply">איזו מסגרת מחפשים? כתבו או הקליטו דגם, צבע ומידה.</p>
+    <p class="bubble reply">{% if agent_mode == 'claude' %}מה צריך? כתבו או הקליטו בחופשיות.{% else %}איזו מסגרת מחפשים? כתבו או הקליטו דגם, צבע ומידה.{% endif %}</p>
     {% endif %}
     {% for line in chat %}
     <p class="who{% if line.who != 'me' %} reply{% endif %}"{% if loop.last %} id="latest"{% endif %}>{{ 'אתם' if line.who == 'me' else 'הסוכן' }}</p>
@@ -105,14 +105,16 @@
 
 <section aria-label="משימות העברה">
 
-{% macro task(item, csrf, ours) %}
+{% macro task(item, csrf, ours, decides) %}
 <article class="card {{ 'done' if item.status != 'waiting' }}" id="transfer-{{ item.transfer_id }}">
   <h3>{{ item.frame_label }}</h3>
   <p class="meta">{{ 'הסניף ששולח: ' if ours else 'הסניף המבקש: ' }}{{ item.other_store }}</p>
   <p class="meta">{{ item.created[:10]|day }} בשעה <bdi dir="ltr">{{ item.created[11:16] }}</bdi></p>
   <p class="state">{{ item.status_label }}</p>
 
-  {% if not ours and item.status == 'waiting' %}
+  {% if not ours and item.status == 'waiting' and not decides %}
+  <p class="meta">מנהל/ת הסניף בודקים במדף ומאשרים.</p>
+  {% elif not ours and item.status == 'waiting' %}
   <p class="meta">בדקו במדף לפני שמאשרים.</p>
   <div class="actions">
     <form method="post" action="/transfers/{{ item.transfer_id }}/confirm">
@@ -147,14 +149,14 @@
 
 <h2 class="group" id="incoming">מבקשים מאיתנו <span>({{ incoming|length }})</span></h2>
 {% if incoming %}
-<div class="cards">{% for item in incoming %}{{ task(item, csrf, false) }}{% endfor %}</div>
+<div class="cards">{% for item in incoming %}{{ task(item, csrf, false, decides) }}{% endfor %}</div>
 {% else %}
 <p class="card">אין בקשות מסניפים אחרים.</p>
 {% endif %}
 
 <h2 class="group" id="outgoing">ביקשנו מסניפים אחרים <span>({{ outgoing|length }})</span></h2>
 {% if outgoing %}
-<div class="cards">{% for item in outgoing %}{{ task(item, csrf, true) }}{% endfor %}</div>
+<div class="cards">{% for item in outgoing %}{{ task(item, csrf, true, decides) }}{% endfor %}</div>
 {% else %}
 <p class="card">עדיין לא ביקשתם מסגרת. כתבו לסוכן ובחרו סניף.</p>
 {% endif %}

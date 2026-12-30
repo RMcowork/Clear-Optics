@@ -45,14 +45,23 @@ Trade-off of R-32: a real export with notes inside name fields ("Dana (mother)")
 The check above predates the webhook, the order chat and the transfer agent. Their behaviour is covered by tests (`tests/test_whatsapp.py`, `tests/test_orders.py`, `tests/test_transfers.py`), but no security review was done on them. Known points for request 3:
 
 - With `ANTHROPIC_API_KEY` set, the employee's own words go to Anthropic after phones, dates, values that look like a prescription and names in the customer file are removed. This is pattern matching: another name, or a value written out in words, can pass.
-- Claude returns only model, colour and size, from fixed lists, checked against the catalog. It has no tools and cannot open a task. Daily limit 300 calls.
+- Claude holds a free conversation with four read-only tools: find frames, check stock, this store's transfer requests, and show buttons. It gets catalog, stock counts, branch names and task status, no customer data. It cannot open a task, move a frame or send anything; those stay buttons. Daily limit 300 calls, at most 6 for one message.
+- Its answer is free text shown to staff and is **not checked by code**. A wrong or clinical sentence is prevented only by instructions to the model. Stock on the buttons comes from the system.
+- Earlier lines of the chat go with each message, after the same removal.
 - Voice uploads are limited to 5 MB and not kept. The web server receives the whole upload before that limit is applied, and the audio is decoded by third-party libraries (`av`, `faster-whisper`).
 - Message text is not written to the action log.
 - Advisories for `anthropic`, `faster-whisper` and `av` were not checked.
 
+The admin area was added later too (tests in `tests/test_admin.py`, no security review):
+
+- Every route is checked in the server; a path without a rule is refused. A test walks all routes with each role.
+- The admin code is printed to the terminal (with Docker, kept in the container's log) at the first start and on recovery. Change it by recovery if the log was shared. Whoever can run commands on the server can take over the admin account.
+- Upload: only nine fixed names, 20 MB, imported in one transaction, temporary copies deleted. The web server receives the whole upload before the files are checked. The stored rejects hold file, line and reason, not the row.
+- An admin upload replaces customer data. There is no undo and no backup.
+
 ## Accepted for the demo, required before real data
 
-1. HTTPS and real user accounts (now: a printed 6-digit code per store, sessions in memory). Anyone who can reach the login can lock a store out for a minute.
+1. HTTPS. Accounts are now personal (8-digit codes, scrypt hashes), but sessions are in memory, there is no second factor, and anyone who can reach the login can lock a shop's or the admin's sign-in for a minute.
 2. Encryption of the database file and restricted file access; the audit log can be edited by whoever can open the file.
 3. A retention period and deletion job: lists, drafts and the log, including message text with first names, are kept forever. So are order-chat handoffs, with a phone number and the customer's own words (added after this check).
 4. A way to delete or export one customer's records on request.

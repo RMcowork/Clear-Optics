@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import db, drafting, eligibility, importer, transfers  # noqa: E402
+from app import agent, db, drafting, eligibility, importer, transfers  # noqa: E402
 
 EVALS = ROOT / "evals"
 STORE = "אופטיקה צלול, סניף חיפה"
@@ -94,6 +94,9 @@ def score_transfers(claude=None) -> dict:
     wrong: a frame that is not the expected one, or a frame where the agent
     should have asked. asked: a question where the message was enough, or a
     question about the wrong thing.
+
+    With Claude the answer is free text, so only the buttons are scored: the
+    expected frame alone, or not one frame alone where it should ask.
     """
     conn = db.connect(":memory:")
     try:
@@ -104,14 +107,22 @@ def score_transfers(claude=None) -> dict:
         result = {"cases": len(rows), "correct": 0, "wrong": [], "asked": [], "no_claude": 0}
         labels = {"size": "מידה", "color": "צבע", "model": "דגם"}
         for row in rows:
-            request, _, source = transfers.understand(conn, row["text"], transfers.Request(),
-                                                      catalog, claude)
-            result["no_claude"] += source == "fallback"
-            found = transfers.result(conn, row["store_id"], request, catalog)
-            got = found["frame_id"] if found else ""
             expected = row["expected_frame_id"]
-            right = (got == expected if expected else
-                     not got and labels[row["expected_missing"]] in request.missing())
+            turn = None
+            if claude:
+                try:
+                    turn = claude.reply(conn, row["store_id"], [], row["text"], catalog)
+                except agent.AgentFailed:
+                    result["no_claude"] += 1
+            if turn:
+                got = turn.shown[0] if len(turn.shown) == 1 else ""
+                right = got == expected
+            else:
+                request = transfers.understand(row["text"], transfers.Request(), catalog)[0]
+                found = transfers.result(conn, row["store_id"], request, catalog)
+                got = found["frame_id"] if found else ""
+                right = (got == expected if expected else
+                         not got and labels[row["expected_missing"]] in request.missing())
             if right:
                 result["correct"] += 1
             else:
@@ -146,7 +157,7 @@ def main(argv: list | None = None) -> int:
 
     if args.transfers:
         try:
-            claude = transfers.ClaudeParser() if args.real else None
+            claude = agent.TransferAgent() if args.real else None
         except ImportError:
             print("Install the SDK first: pip install anthropic", file=sys.stderr)
             return 1

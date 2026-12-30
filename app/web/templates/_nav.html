@@ -1,5 +1,11 @@
+{# The screens of each level. A page names its own with `{% set tab = '/...' %}`. #}
+{% set tabs = {
+  'admin': [('/admin', 'סקירה'), ('/admin/stock', 'מלאי'), ('/admin/users', 'משתמשים'), ('/admin/shops', 'חנויות'), ('/admin/data', 'נתונים'), ('/log', 'יומן')],
+  'manager': [('/', 'חידושים'), ('/chat', 'מצב הזמנה'), ('/transfers', 'העברות'), ('/handoffs', 'פניות לצוות'), ('/log', 'יומן')],
+  'seller': [('/chat', 'מצב הזמנה'), ('/transfers', 'העברות'), ('/handoffs', 'פניות לצוות')],
+} %}
 <nav class="tabs" aria-label="מסכים">
-  {% for url, label in [('/', 'חידושים'), ('/chat', 'מצב הזמנה'), ('/transfers', 'העברות'), ('/handoffs', 'פניות לצוות')] %}
-  <a href="{{ url }}"{% if url == current %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% for url, label in tabs.get(user.role if user else 'seller', tabs['seller']) %}
+  <a href="{{ url }}"{% if url == tab %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

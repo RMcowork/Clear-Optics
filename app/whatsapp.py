@@ -116,16 +116,25 @@ class LiveSender(_Api):
                  language: str, version: str = DEFAULT_VERSION, opener=urllib.request.urlopen):
         super().__init__(token, version, opener)
         self._number_id, self._account_id = phone_number_id, account_id
-        self._names, self._language = names, language     # names: reason -> base name
+        self._names, self._language = names, language   # names: reason[_wording] -> base name
+        # The other wordings the manager may pick: only those with a template (R-63).
+        self.extra = frozenset(
+            (reason, wording) for reason, wordings in templates.WORDINGS.items()
+            for wording in wordings if f"{reason}_{wording}" in names)
 
     def template_name(self, variant: str) -> str:
-        """renewal_lenses_slot_note -> <WHATSAPP_TEMPLATE_LENSES>_slot_note"""
-        _, reason, suffix = variant.split("_", 2)
-        return f"{self._names[reason]}_{suffix}"
+        """renewal_lenses_short_slot -> <WHATSAPP_TEMPLATE_LENSES_SHORT>_slot"""
+        key, suffix = _split(variant)
+        return f"{self._names[key]}_{suffix}"
+
+    def variants(self) -> list:
+        return [v for v in templates.META_VARIANTS if _split(v)[0] in self._names]
 
     def send(self, phone: str, variant: str, params: list) -> str:
         if phone.startswith(FICTIONAL_PREFIX) or not re.fullmatch(r"05\d-\d{3}-\d{4}", phone):
             raise SendFailed("send_failed", "number not usable")
+        if variant not in self.variants():
+            raise SendFailed("send_failed", "no template for this wording")
         return self._post_message(self._number_id, {
             "messaging_product": "whatsapp", "recipient_type": "individual",
             "to": "+972" + phone.replace("-", "")[1:], "type": "template",
@@ -152,7 +161,7 @@ class LiveSender(_Api):
         Otherwise a customer could receive words the manager never saw.
         """
         wrong = []
-        for variant in templates.META_VARIANTS:
+        for variant in self.variants():
             name = self.template_name(variant)
             query = urllib.parse.urlencode(
                 {"name": name, "fields": "name,language,status,components", "limit": 100})
@@ -171,13 +180,19 @@ class LiveSender(_Api):
                     "Could not reach Meta to check the templates, so live mode did not"
                     " start.") from None
             if problem:
-                setting = f"WHATSAPP_TEMPLATE_{variant.split('_')[1].upper()}"
-                suffix = variant.split("_", 2)[2]
+                key, suffix = _split(variant)
+                setting = f"WHATSAPP_TEMPLATE_{key.upper()}"
                 wrong.append(f"  <{setting}>_{suffix}: {problem}")
         if wrong:
             raise WhatsAppMisconfigured(
                 "Live mode did not start. Templates in Meta do not match"
                 " docs/whatsapp-templates.md:\n" + "\n".join(wrong))
+
+
+def _split(variant: str) -> tuple:
+    """("lenses_short", "slot_note") from renewal_lenses_short_slot_note."""
+    found = re.fullmatch(r"renewal_(.+?)_((?:slot|open)(?:_note)?)", variant)
+    return found[1], found[2]
 
 
 def _template_problem(entry, body: str) -> str:
@@ -251,6 +266,12 @@ def load(environ, opener=urllib.request.urlopen) -> Config:
         for reason in ("glasses", "lenses"):
             names[reason] = need(f"WHATSAPP_TEMPLATE_{reason.upper()}", r"[a-z0-9_]{1,480}",
                                  "small English letters, digits and _")
+        for reason, wordings in templates.WORDINGS.items():     # optional extra wordings
+            for wording in wordings:
+                setting = f"WHATSAPP_TEMPLATE_{reason.upper()}_{wording.upper()}"
+                if wording != templates.STANDARD and get(setting):
+                    names[f"{reason}_{wording}"] = need(setting, r"[a-z0-9_]{1,480}",
+                                                        "small English letters, digits and _")
         language = need("WHATSAPP_TEMPLATE_LANGUAGE", r"[a-z]{2,3}(_[A-Z]{2})?",
                         "for Hebrew: he")
     webhook = None

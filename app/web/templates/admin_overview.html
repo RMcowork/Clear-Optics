@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}סקירה · הנהלת הרשת{% endblock %}
+{% block page %}admin{% endblock %}
+{% set tab = '/admin' %}
+{% block heading %}סקירה{% endblock %}
+{% block banner %}
+  <p class="sub">כל הסניפים</p>
+{% endblock %}
+{% block content %}
+
+<ul class="figures">
+  <li><strong>{{ shops|sum(attribute='list_waiting') }}</strong> לקוחות שמחכים לאישור ברשימות השבוע</li>
+  <li><strong>{{ shops|sum(attribute='open_cases') }}</strong> פניות פתוחות</li>
+  <li><strong>{{ shops|sum(attribute='to_confirm') }}</strong> העברות שמחכות לאישור</li>
+</ul>
+
+<div class="cards">
+{% for shop in shops %}
+<article class="card">
+  <h2>{{ shop.name }}</h2>
+  {% if shop.list_total is none %}
+  <p class="meta">הרשימה של השבוע עדיין לא נפתחה.</p>
+  {% else %}
+  <p class="meta">ברשימה {{ shop.list_total }}: ממתינים {{ shop.list_waiting }}, נשלחו {{ shop.list_sent }}, דולגו {{ shop.list_skipped }}</p>
+  {% if shop.list_total %}
+  <progress max="{{ shop.list_total }}" value="{{ shop.list_total - shop.list_waiting }}" aria-label="כמה מהרשימה טופל"></progress>
+  {% endif %}
+  {% endif %}
+  <ul>
+    <li><span>פניות פתוחות</span> <strong>{{ shop.open_cases }}</strong></li>
+    <li><span>בקשות שמחכות לאישור הסניף</span> <strong>{{ shop.to_confirm }}</strong></li>
+    <li><span>בקשות ששלח ועדיין ממתינות</span> <strong>{{ shop.requested_waiting }}</strong></li>
+    <li><span>משתמשים פעילים</span> <strong>{{ shop.users_active }}</strong></li>
+  </ul>
+</article>
+{% else %}
+<p class="card">אין עדיין סניפים. אפשר להוסיף <a href="/admin/shops">במסך החנויות</a>.</p>
+{% endfor %}
+</div>
+<p><a class="call" href="/log">יומן הפעולות של ההנהלה</a></p>
+{% endblock %}

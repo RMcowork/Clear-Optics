@@ -16,21 +16,66 @@ MAX_MESSAGE = 400                      # R-18
 UNSUBSCRIBE_LINE = "להסרה מהדיוור השיבו: הסר"
 WEEKDAYS = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]  # date.weekday()
 
+STANDARD = "standard"
+
 _GLASSES = "היי {name}, כאן {store}. עברו לפחות שנתיים מאז בדיקת הראייה האחרונה אצלנו.{personal}"
 _LENSES = "היי {name}, כאן {store}. ייתכן שהגיע הזמן לחדש את מלאי עדשות המגע.{personal}"
+_HELLO = "היי {name}, כאן {store}."
 
-TEMPLATES = {
-    "renewal_glasses_slot":
-        _GLASSES + " נשמח לקבוע לך בדיקה, למשל ביום {when}."
-                   " לאישור או לתיאום מועד אחר השיבו להודעה.",
-    "renewal_glasses_open":
-        _GLASSES + " נשמח לקבוע לך בדיקה. השיבו להודעה ונתאם מועד.",
-    "renewal_lenses_slot":
-        _LENSES + " אפשר לעבור אלינו להצטייד, ואם נוח גם לקבוע בדיקה ביום {when}."
-                  " השיבו להודעה.",
-    "renewal_lenses_open":
-        _LENSES + " אפשר לעבור אלינו להצטייד. השיבו להודעה ונשמח לעזור.",
+# The manager picks a wording (R-63); the fixed words are never edited on screen.
+# reason -> wording -> (label, with a suggested time, without one). The first is the default.
+_TEXTS = {
+    "glasses": {
+        STANDARD: (
+            "הנוסח הרגיל",
+            _GLASSES + " נשמח לקבוע לך בדיקה, למשל ביום {when}."
+                       " לאישור או לתיאום מועד אחר השיבו להודעה.",
+            _GLASSES + " נשמח לקבוע לך בדיקה. השיבו להודעה ונתאם מועד."),
+        "short": (
+            "קצר",
+            _HELLO + "{personal} אפשר לקבוע אצלנו בדיקת ראייה, למשל ביום {when}. השיבו להודעה.",
+            _HELLO + "{personal} אפשר לקבוע אצלנו בדיקת ראייה. השיבו להודעה ונתאם מועד."),
+        "warm": (
+            "חם",
+            _HELLO + " נשמח לראות אותך שוב, כי מאז בדיקת הראייה האחרונה אצלנו עברו לפחות"
+                     " שנתיים.{personal} מתאים לך ביום {when}? השיבו להודעה לאישור או לתיאום"
+                     " מועד אחר.",
+            _HELLO + " נשמח לראות אותך שוב, כי מאז בדיקת הראייה האחרונה אצלנו עברו לפחות"
+                     " שנתיים.{personal} השיבו להודעה ונתאם בדיקה."),
+    },
+    "lenses": {
+        STANDARD: (
+            "הנוסח הרגיל",
+            _LENSES + " אפשר לעבור אלינו להצטייד, ואם נוח גם לקבוע בדיקה ביום {when}."
+                      " השיבו להודעה.",
+            _LENSES + " אפשר לעבור אלינו להצטייד. השיבו להודעה ונשמח לעזור."),
+        "short": (
+            "קצר",
+            _HELLO + "{personal} מחדשים עדשות מגע? נשמח לעזור, ואפשר גם לקבוע בדיקה ביום"
+                     " {when}. השיבו להודעה.",
+            _HELLO + "{personal} מחדשים עדשות מגע? נשמח לעזור. השיבו להודעה."),
+        "order": (
+            "הזמנה מראש",
+            _HELLO + " אפשר להזמין אצלנו מלאי חדש של עדשות מגע.{personal} ואם נוח, נקבע גם"
+                     " בדיקה ביום {when}. השיבו להודעה.",
+            _HELLO + " אפשר להזמין אצלנו מלאי חדש של עדשות מגע.{personal} השיבו להודעה"
+                     " ונטפל בזה."),
+    },
 }
+
+
+def template_id(reason: str, wording: str, timed: bool) -> str:
+    """renewal_lenses_slot; renewal_lenses_short_open for another wording."""
+    extra = "" if wording == STANDARD else f"_{wording}"
+    return f"renewal_{reason}{extra}_{'slot' if timed else 'open'}"
+
+
+WORDINGS = {reason: {key: value[0] for key, value in texts.items()}
+            for reason, texts in _TEXTS.items()}
+TEMPLATES = {template_id(reason, wording, timed): value[1 if timed else 2]
+             for reason, texts in _TEXTS.items()
+             for wording, value in texts.items()
+             for timed in (True, False)}
 
 
 def when_text(slot) -> str:
@@ -56,9 +101,9 @@ def meta_body(variant: str) -> str:
     return f"{text}\n{UNSUBSCRIBE_LINE}"
 
 
-def _compose(reason: str, name: str, store: str, sentence: str, slot):
+def _compose(reason: str, name: str, store: str, sentence: str, slot, wording: str):
     """Return (template_id, the values used, the full message)."""
-    template_id = f"renewal_{reason}_{'slot' if slot else 'open'}"
+    chosen = template_id(reason, wording, bool(slot))
     sentence = " ".join(sentence.split())       # Meta refuses runs of spaces in a variable
     if sentence and sentence[-1] not in ".!?":
         sentence += "."
@@ -67,7 +112,7 @@ def _compose(reason: str, name: str, store: str, sentence: str, slot):
 
     def fill() -> str:
         personal = f" {values['personal']}" if values["personal"] else ""
-        body = TEMPLATES[template_id].format(**{**values, "personal": personal})
+        body = TEMPLATES[chosen].format(**{**values, "personal": personal})
         return f"{body}\n{UNSUBSCRIBE_LINE}"
 
     message = fill()
@@ -76,22 +121,24 @@ def _compose(reason: str, name: str, store: str, sentence: str, slot):
         message = fill()
     if len(message) > MAX_MESSAGE:
         raise ValueError("message is too long even without the personal sentence")
-    return template_id, values, message
+    return chosen, values, message
 
 
-def render(reason: str, name: str, store: str, sentence: str = "", slot=None):
+def render(reason: str, name: str, store: str, sentence: str = "", slot=None,
+           wording: str = STANDARD):
     """Return (template_id, full message exactly as it would be sent).
 
     If the sentence would push the message over the limit, it is dropped.
     """
-    template_id, _, message = _compose(reason, name, store, sentence, slot)
-    return template_id, message
+    chosen, _, message = _compose(reason, name, store, sentence, slot, wording)
+    return chosen, message
 
 
-def call(reason: str, name: str, store: str, sentence: str = "", slot=None):
+def call(reason: str, name: str, store: str, sentence: str = "", slot=None,
+         wording: str = STANDARD):
     """Return (variant, its parameters in order, the message Meta will deliver)."""
-    template_id, values, message = _compose(reason, name, store, sentence, slot)
+    chosen, values, message = _compose(reason, name, store, sentence, slot, wording)
     note = "_note" if values["personal"] else ""
-    text = TEMPLATES[template_id]
+    text = TEMPLATES[chosen]
     params = [values[key] for key in re.findall(r"\{(\w+)\}", text) if values[key]]
-    return template_id + note, params, message
+    return chosen + note, params, message

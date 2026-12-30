@@ -1,14 +1,12 @@
 {% extends "base.html" %}
 {% block title %}מצב הזמנה · {{ store_name }}{% endblock %}
 {% block page %}chat{% endblock %}
+{% set tab = '/chat' %}
+{% block heading %}מצב הזמנה{% endblock %}
+{% block banner %}
+  <p class="sub">{{ store_name|replace('אופטיקה צלול, ', '') }} · שיחת לקוח לדוגמה</p>
+{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>מצב הזמנה</h1>
-    <p class="sub">{{ store_name }} · שיחת לקוח לדוגמה</p>
-  </div>
-</header>
-{% with current='/chat' %}{% include "_nav.html" %}{% endwith %}
 
 <p class="notice">הדגמה: כאן אתם משחקים את הלקוח. מהמסך הזה לא נשלחת שום הודעה.</p>
 

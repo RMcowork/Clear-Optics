@@ -3,7 +3,6 @@
 import asyncio
 import csv
 import io
-import json
 import os
 import sys
 import tempfile
@@ -101,7 +100,7 @@ class Rules(Base):
 
     def test_every_candidate_button_means_exactly_that_frame(self):
         for frame in self.catalog.frames:
-            request, _, source = transfers.understand(self.conn, frame["label"], NOTHING,
+            request, _, source = transfers.understand(frame["label"], NOTHING,
                                                       self.catalog)
             found = transfers.result(self.conn, "S01", request, self.catalog)
             self.assertEqual((source, found["frame_id"]), ("label", frame["frame_id"]))
@@ -109,6 +108,50 @@ class Rules(Base):
     def test_the_30_sample_messages(self):
         score = run_evals.score_transfers()
         self.assertEqual((score["cases"], score["correct"], score["wrong"]), (30, 30, []))
+
+
+class Questions(Base):
+    PREVIOUS = transfers.Request(color="שחור", size=54, brand="נחלית")
+
+    def reply(self, text, previous=None):
+        previous = previous or self.PREVIOUS
+        request, ambiguous, source = transfers.understand(text, previous, self.catalog)
+        found = transfers.result(self.conn, "S01", request, self.catalog)
+        asked = transfers.question(text, self.catalog)
+        return request, source, transfers.answer(request, ambiguous, found, asked, self.catalog)
+
+    def test_which_models_lists_them_for_what_is_known(self):
+        for text in ("איזו דגמים יש?", "מה הדגמים שיש?", "אילו עוד דגמים יש", "יש דגמים אחרים?"):
+            request, source, reply = self.reply(text)
+            self.assertEqual((request, source), (self.PREVIOUS, "question"), text)
+            self.assertEqual(reply,
+                             "דגמים בקטלוג (נחלית, שחור, מידה 54): נחלית 108. איזה דגם?", text)
+
+    def test_with_nothing_known_every_model_is_listed(self):
+        _, _, reply = self.reply("איזה דגמים יש?", transfers.Request())
+        for model in self.catalog.brand_of:
+            self.assertIn(model.split()[1], reply)
+        self.assertIn("צוקית 101, 102, 103, 104 · ", reply)
+
+    def test_which_colours_and_sizes(self):
+        previous = transfers.Request("צוקית 102", "כסף", 54, "צוקית")
+        for text, field, start in (("איזה צבעים יש?", "color", "צבעים בקטלוג (צוקית 102, מידה 54): "),
+                                   ("באילו מידות יש?", "size", "מידות בקטלוג (צוקית 102, כסף): ")):
+            request, _, reply = self.reply(text, previous)
+            self.assertFalse(getattr(request, field))
+            self.assertTrue(reply.startswith(start), reply)
+
+    def test_a_request_is_not_taken_for_a_question(self):
+        for text in [*transfers.SAMPLES, "צוקית 102, איזה דגם זה?", "מה עם מידה 54?"]:
+            self.assertEqual(transfers.question(text, self.catalog), "", text)
+        for row in messages():
+            self.assertEqual(transfers.question(row["text"], self.catalog), "", row["text"])
+
+    def test_a_message_with_nothing_new_says_so_and_names_the_brand_as_a_brand(self):
+        found = transfers.result(self.conn, "S01", self.PREVIOUS, self.catalog)
+        reply = transfers.answer(self.PREVIOUS, set(), found, nothing_new=True)
+        self.assertEqual(reply, "לא זיהיתי בהודעה פרט חדש. הבנתי: מותג נחלית, שחור, מידה 54."
+                                " חסר: דגם. מה?")
 
 
 class Privacy(Base):
@@ -132,69 +175,6 @@ class Privacy(Base):
         for row in messages():
             self.assertEqual(self.read(transfers.scrub(row["text"], names)),
                              self.read(row["text"]), row["text"])
-
-
-def reply(answer, stop="end_turn"):
-    return SimpleNamespace(stop_reason=stop, content=[
-        SimpleNamespace(type="thinking"),
-        SimpleNamespace(type="text", text=json.dumps(answer, ensure_ascii=False))])
-
-
-class FakeClient:
-    """Stands in for anthropic.Anthropic: records requests, returns set replies."""
-
-    def __init__(self, *replies):
-        self.requests, self.replies = [], list(replies)
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
-
-    def create(self, **kwargs):
-        self.requests.append(kwargs)
-        answer = self.replies.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-
-class Claude(Base):
-    GOOD = {"model": "צוקית 102", "color": "כסף", "size": 54}
-
-    def ask(self, text, answer, previous=NOTHING):
-        self.client = FakeClient(answer)
-        parser = transfers.ClaudeParser(client=self.client)
-        return transfers.understand(self.conn, text, previous, self.catalog, parser)
-
-    def test_answer_is_used_and_the_request_is_minimal(self):
-        previous = transfers.Request("צוקית 102", "כסף", 0, "צוקית")
-        request, _, source = self.ask("מאיה 052-5551234 רוצה 54", reply(self.GOOD), previous)
-        self.assertEqual((source, request.size), ("claude", 54))
-        sent = self.client.requests[0]
-        content = sent["messages"][0]["content"]
-        self.assertNotIn("מאיה", content)
-        self.assertNotIn("5551234", content)
-        self.assertEqual(json.loads(content)["previous"]["model"], "צוקית 102")
-        self.assertEqual(sent["model"], "claude-sonnet-5-6")
-        self.assertNotIn("tools", sent)
-        self.assertNotIn("quantity", json.dumps(sent, ensure_ascii=False))
-
-    def test_values_outside_the_catalog_are_dropped(self):
-        wrong = {"model": "ריי-באן", "color": "ורוד", "size": "54"}
-        request, _, source = self.ask("משהו", reply(wrong))
-        self.assertEqual((source, request), ("claude", NOTHING))
-
-    def test_any_failure_falls_back_to_the_rules(self):
-        for bad in [OSError("offline"), reply(self.GOOD, "max_tokens"),
-                    reply(["not", "an", "object"]), reply({"model": "צוקית 102"}),
-                    SimpleNamespace(stop_reason="end_turn", content=[])]:
-            request, _, source = self.ask("חצב 118 זהב 54", bad)
-            self.assertEqual((source, request.model), ("fallback", "חצב 118"), bad)
-
-    def test_daily_limit(self):
-        client = FakeClient(reply(self.GOOD))
-        parser = transfers.ClaudeParser(client=client)
-        parser._day, parser._calls = date.today(), transfers.DAILY_CALL_LIMIT
-        with self.assertRaises(transfers.ParseFailed):
-            parser.parse("צוקית", NOTHING, self.catalog, set())
-        self.assertEqual(client.requests, [])
 
 
 class Stock(Base):
@@ -367,6 +347,15 @@ class Web(unittest.TestCase):
 
     def csrf(self, browser):
         return self.page(browser).split('name="csrf" value="')[1].split('"')[0]
+
+    def test_a_question_and_an_empty_follow_up_are_answered_on_the_page(self):
+        csrf = self.csrf(self.a)
+        for text in ("יש לנו לקוחה שרוצה נחלית שחור 54", "איזה דגמים יש?", "תודה"):
+            self.assertEqual(self.a.post("/transfers", csrf=csrf, message=text)[0], 303)
+        page = self.page(self.a)
+        self.assertIn("דגמים בקטלוג (נחלית, שחור, מידה 54): נחלית 108. איזה דגם?", page)
+        self.assertIn("לא זיהיתי בהודעה פרט חדש. הבנתי: מותג נחלית", page)
+        self.assertEqual(page.count("לא זיהיתי בהודעה פרט חדש"), 1)
 
     def upload(self, browser, data, csrf=None, declared=None):
         csrf = csrf or self.csrf(browser)

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}מלאי · הנהלת הרשת{% endblock %}
+{% block page %}admin{% endblock %}
+{% set tab = '/admin/stock' %}
+{% block heading %}מלאי{% endblock %}
+{% block banner %}
+  <p class="sub">כל הסניפים</p>
+{% endblock %}
+{% block content %}
+
+<form method="get" action="/admin/stock" class="card search">
+  <div>
+    <label for="q">דגם או מותג</label>
+    <input id="q" name="q" value="{{ q or '' }}" maxlength="60">
+  </div>
+  <div>
+    <label for="color">צבע</label>
+    <select id="color" name="color">
+      <option value="">כל הצבעים</option>
+      {% for option in colors %}<option value="{{ option }}"{% if option|string == color|string %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="size">מידה</label>
+    <select id="size" name="size">
+      <option value="">כל המידות</option>
+      {% for option in sizes %}<option value="{{ option }}"{% if option|string == size|string %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="primary" type="submit">חיפוש</button>
+</form>
+
+<p class="meta">הכמויות לפי קובץ המלאי האחרון שנטען ובקשות ההעברה שנפתחו מאז, לא בזמן אמת.</p>
+{% if limited %}<p class="notice">מוצגות רק התוצאות הראשונות. צמצמו את החיפוש כדי לראות את השאר.</p>{% endif %}
+
+{% if rows %}
+<table class="stock">
+  <thead>
+    <tr>
+      <th scope="col">מסגרת</th>
+      {% for shop in shops %}<th scope="col">{{ shop.name|replace('אופטיקה צלול, ', '') }}</th>{% endfor %}
+      <th scope="col">סה״כ</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row">{{ row.label }}</th>
+      {% for shop in shops %}
+      {% set qty = row.qty.get(shop.store_id, 0) %}
+      <td data-label="{{ shop.name|replace('אופטיקה צלול, ', '') }}"{% if not qty %} class="none"{% endif %}>{{ qty }}</td>
+      {% endfor %}
+      <td data-label="סה״כ" class="total">{{ row.total }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="card">לא נמצאה מסגרת. נסו פחות מילים, או צבע ומידה אחרים.</p>
+{% endif %}
+{% endblock %}

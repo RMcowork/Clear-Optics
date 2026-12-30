@@ -1,7 +1,10 @@
 """Subtask 5: the pages over HTTP. Calls the app directly, so no server or port."""
 
 import asyncio
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -259,6 +262,42 @@ class Web(unittest.TestCase):
         self.assertIn(f'value="{wording}" checked', after)
         self.assertIn(f'<option value="{slot}" selected>', after)
         self.assertEqual(after.count('type="submit">שמירה</button>'), 1)
+
+    def test_the_mic_is_there_only_when_voice_works(self):
+        from app import main
+
+        self.login()
+        html = self.browser.get("/transfers")[2]
+        self.assertNotIn('id="mic"', html)
+        self.assertNotIn("<script", html)
+
+        class Voice:
+            transcribe = staticmethod(lambda audio: "")
+
+        self.browser = Browser(main.create_app(self.path, CODES, AS_OF, voice=Voice()))
+        self.login()
+        _, headers, html = self.browser.get("/transfers")
+        button = re.search(r'<button type="button" id="mic"[^>]*>', html).group(0)
+        self.assertIn('aria-label="הקלטת הודעה קולית"', button)
+        self.assertIn(" hidden", button)            # until the script sees it can record
+        self.assertEqual(re.findall(r"<script[^>]*>", html),
+                         ['<script src="/static/record.js" defer>'])
+        self.assertIn('id="voice-form"', html)      # the upload stays
+        self.assertIn('type="file"', html)
+        self.assertIn("script-src 'self'", headers["content-security-policy"])
+        status, _, script = self.browser.get("/static/record.js")
+        self.assertEqual(status, 200)
+        for name in ("mic", "voice-form", "audio", "recorder", "record-status",
+                     "record-time", "record-cancel", "send", "message", "mic-hint"):
+            self.assertIn(f'getElementById("{name}")', script)
+            self.assertIn(f'id="{name}"', html)
+
+    def test_the_message_box_takes_as_much_as_the_server_does(self):
+        from app import transfers
+
+        self.login()
+        self.assertIn(f'name="message" rows="3" maxlength="{transfers.MAX_MESSAGE}"',
+                      self.browser.get("/transfers")[2])
 
     # Request 3: the transfer chat and its tasks.
 
@@ -531,6 +570,144 @@ class Levels(unittest.TestCase):
         self.assertIn('name="files" type="file" accept=".csv,text/csv" multiple', data)
         self.assertIn("אין חיבור חי ל-Comax", data)
 
+
+RECORDER_HARNESS = r"""
+const vm = require("vm"), fs = require("fs");
+const source = fs.readFileSync(process.argv[1], "utf8");
+const turn = () => new Promise(done => setImmediate(done));
+
+function page(options = {}) {
+  const seen = { submitted: 0, stopped: 0, sent: 0 };
+  const storage = options.storage || {};
+  let now = 0, every = null;
+  const element = () => {
+    const listeners = {};
+    return { hidden: true, disabled: false, textContent: "", value: "", listeners,
+      classList: { toggle() {} }, setAttribute() {}, setPointerCapture() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 56, height: 56 }),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      fire(type, more = {}) {
+        if (!this.disabled && listeners[type])
+          listeners[type]({ button: 0, detail: 1, clientX: 28, clientY: 28, preventDefault() {}, ...more });
+      },
+      down() { this.fire("pointerdown"); },
+      up(where) { this.fire("pointerup", where); this.fire("click"); },
+      tap() { this.down(); this.up(); },
+      click() { this.fire("click", { detail: 0 }); } };  // the keyboard
+  };
+  const ids = {};
+  for (const id of ["mic", "voice-form", "audio", "recorder", "record-status", "record-time",
+                    "record-cancel", "send", "message", "mic-hint"]) ids[id] = element();
+  ids["voice-form"].submit = () => { seen.submitted += 1; };
+  ids.message.value = options.text || "";
+  ids.message.maxLength = 1200;
+  ids.send.click = () => { if (!ids.send.disabled) seen.sent += 1; };
+  class Recorder {
+    constructor() { this.state = "inactive"; this.mimeType = options.type || "audio/webm;codecs=opus"; }
+    start() { this.state = "recording"; }
+    stop() {
+      this.state = "inactive";
+      setImmediate(() => { this.ondataavailable({ data: { size: 9 } }); this.onstop(); });
+    }
+  }
+  const context = {
+    document: { getElementById: id => ids[id] },
+    window: { isSecureContext: options.secure !== false, MediaRecorder: Recorder, addEventListener() {} },
+    navigator: { mediaDevices: { getUserMedia: () => options.error
+      ? Promise.reject({ name: options.error })
+      : Promise.resolve({ getTracks: () => [{ stop: () => { seen.stopped += 1; } }] }) } },
+    MediaRecorder: Recorder,
+    Blob: class { constructor(parts, o) { this.size = parts.length; this.type = o.type; } },
+    File: class { constructor(parts, name, o) { this.name = name; this.type = o.type; } },
+    DataTransfer: class { constructor() { this.files = []; this.items = { add: f => this.files.push(f) }; } },
+    Date: { now: () => now },
+    sessionStorage: { getItem: k => k in storage ? storage[k] : null,
+      setItem: (k, v) => { storage[k] = v; }, removeItem: k => { delete storage[k]; } },
+    setInterval: fn => { every = fn; return 1; }, clearInterval: () => { every = null; },
+  };
+  vm.runInNewContext(source, context);
+  return { ids, storage, later: ms => { now += ms; if (every) every(); },
+    state: () => ({ ...seen, mic: !ids.mic.hidden, text: ids["record-status"].textContent,
+      clock: ids["record-time"].textContent,
+      file: ids.audio.files ? ids.audio.files[0].name + " " + ids.audio.files[0].type : "" }) };
+}
+
+(async () => {
+  const out = {};
+  const held = async (ms, options, where) => {
+    const p = page(options);
+    p.ids.mic.down(); await turn(); p.later(ms); p.ids.mic.up(where); await turn();
+    return p;
+  };
+  let p = page(); p.ids.mic.down(); await turn(); p.later(7000); out.holding = p.state();
+  p.ids.mic.up(); await turn(); out.released = p.state();
+  out.afterReload = page({ storage: p.storage, text: "what was said" }).state();
+  out.failed = page({ storage: { "voice-send": "1" }, text: "" }).state();
+  out.cut = page({ storage: { "voice-send": "1" }, text: "x".repeat(1200) }).state();
+  out.fileUpload = page({ text: "from a file" }).state();
+  p = page(); p.ids.mic.tap(); await turn(); p.later(3000); out.tapped = p.state();
+  p.ids.mic.tap(); await turn(); out.tappedAgain = p.state();
+  p = page(); p.ids.mic.click(); await turn(); p.ids.mic.click(); await turn(); out.keyboard = p.state();
+  out.draggedAway = (await held(3000, {}, { clientX: 300, clientY: 28 })).state();
+  p = page(); p.ids.mic.tap(); await turn(); p.ids["record-cancel"].click(); await turn(); out.cancelled = p.state();
+  p = page(); p.ids.mic.tap(); p.ids["record-cancel"].click(); await turn(); out.cancelledEarly = p.state();
+  p = page({ type: "audio/mp4" }); p.ids.mic.down(); await turn(); p.later(61000); await turn(); out.limit = p.state();
+  for (const [key, options] of [["refused", { error: "NotAllowedError" }], ["missing", { error: "NotFoundError" }]]) {
+    out[key] = (await held(100, options)).state();
+  }
+  out.insecure = page({ secure: false }).state();
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Recording(unittest.TestCase):
+    """static/record.js against a stand-in browser."""
+
+    @classmethod
+    def setUpClass(cls):
+        script = ROOT / "app" / "web" / "static" / "record.js"
+        run = subprocess.run(["node", "-e", RECORDER_HARNESS, str(script)],
+                             capture_output=True, text=True, timeout=60, check=True)
+        cls.out = json.loads(run.stdout)
+
+    def test_releasing_the_button_sends_and_releases_the_microphone(self):
+        self.assertEqual(self.out["holding"]["clock"], "0:07 / 1:00")
+        self.assertIn("שחררו לשליחה", self.out["holding"]["text"])
+        self.assertEqual(self.out["holding"]["submitted"], 0)
+        released = self.out["released"]
+        self.assertEqual((released["submitted"], released["stopped"], released["text"]),
+                         (1, 1, "מתמלל…"))
+        self.assertEqual(released["file"], "recording.webm audio/webm")
+
+    def test_the_transcript_goes_to_the_agent_only_after_a_recording(self):
+        self.assertEqual(self.out["afterReload"]["sent"], 1)
+        self.assertEqual(self.out["failed"]["sent"], 0)         # nothing was understood
+        self.assertEqual(self.out["cut"]["sent"], 0)            # cut: to be completed first
+        self.assertEqual(self.out["fileUpload"]["sent"], 0)     # an uploaded file is checked first
+
+    def test_a_tap_or_the_keyboard_starts_and_the_next_one_sends(self):
+        self.assertEqual(self.out["tapped"]["submitted"], 0)
+        self.assertIn("הקישו שוב", self.out["tapped"]["text"])
+        for name in ("tappedAgain", "keyboard"):
+            self.assertEqual(self.out[name]["submitted"], 1, name)
+
+    def test_it_stops_by_itself_after_a_minute(self):
+        limit = self.out["limit"]
+        self.assertEqual((limit["submitted"], limit["stopped"]), (1, 1))
+        self.assertEqual(limit["file"], "recording.m4a audio/mp4")
+
+    def test_cancel_sends_nothing_and_releases_the_microphone(self):
+        for name in ("cancelled", "cancelledEarly", "draggedAway"):
+            out = self.out[name]
+            self.assertEqual((out["submitted"], out["stopped"], out["file"]), (0, 1, ""), name)
+
+    def test_each_problem_is_explained(self):
+        self.assertIn("לא ניתנה הרשאה", self.out["refused"]["text"])
+        self.assertIn("לא נמצא מיקרופון", self.out["missing"]["text"])
+        self.assertIn("לא נטען בחיבור מאובטח", self.out["insecure"]["text"])
+        self.assertFalse(self.out["insecure"]["mic"])
 
 if __name__ == "__main__":
     unittest.main()

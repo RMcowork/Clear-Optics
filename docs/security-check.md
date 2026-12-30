@@ -13,7 +13,7 @@ Done on 2026-12-29 on synthetic data, on one computer. This is a developer's rev
 - The 42 of 42 is not proof: the checks were fixed against those sentences.
 - The holdout was written before the fixes and not tuned to. It is the honest figure: **a word list does not stop new phrasings** ("your appointment is already booked", "buy one get one"). Four further known gaps (pressure, invented history, names) are also not caught.
 - So the store manager's approval is the real control, for drafted and edited text alike. The list is only a first filter.
-- **Real Claude has not been run** (no SDK, no sign-in). How often the model writes such sentences is unknown. Simulated drafts pass 24 of 24, which only shows the pipeline works.
+- **Real Claude has barely been run.** Drafting on 2026-12-30: 24 of 24 sample sentences and then 16 of 16 drafts passed the checks; the transfer chat: 5 messages. Neither shows how often the model writes such sentences. Simulated drafts pass 24 of 24, which only shows the pipeline works.
 
 **Open decision before a pilot:** add a second Claude check of each sentence, or replace free sentences with a list approved in advance. The list is safer and cheaper but less personal.
 
@@ -34,17 +34,17 @@ Trade-off of R-32: a real export with notes inside name fields ("Dana (mother)")
 ## Checked, no change needed
 
 - A scan of the project files found no API keys, private keys, email addresses, local paths or phones outside the fictional `050-000` range.
-- Model requests hold only reminder type, store name and, for glasses, frame brand and colour (tests in `tests/test_drafting.py`). No name, phone, ID, date or prescription.
+- Drafting requests hold only reminder type, store name and, for glasses, frame brand and colour (tests in `tests/test_drafting.py`). No name, phone, ID, date or prescription. The transfer agent sends more (below).
 - Prescription columns are never imported.
 - SQL values are passed as parameters; names built into SQL come from the code.
-- Pages escape all text; CSP blocks scripts; form token, strict cookie, store isolation and double-send are tested.
+- Pages escape all text; CSP allows only our own script files (nothing inline or from other sites, no `connect-src`) and `Permissions-Policy` gives the microphone to our own pages only (`tests/test_headers.py`); form token, strict cookie, store isolation and double-send are tested.
 - Known advisories for the five pinned web packages at api.osv.dev: none on 2026-12-29. Their sub-dependencies were not checked.
 
 ## Added later, not reviewed
 
 The check above predates the webhook, the order chat and the transfer agent. Their behaviour is covered by tests (`tests/test_whatsapp.py`, `tests/test_orders.py`, `tests/test_transfers.py`), but no security review was done on them. Known points for request 3:
 
-- With `ANTHROPIC_API_KEY` set, the employee's own words go to Anthropic after phones, dates, values that look like a prescription and names in the customer file are removed. This is pattern matching: another name, or a value written out in words, can pass.
+- With `ANTHROPIC_API_KEY` set, the employee's own words go to Anthropic after phones, dates, values that look like a prescription and names in the customer file are removed. This is pattern matching: another name, or an unusual way of saying a value, can pass. A microphone recording is sent without the employee reading the transcript (owner's choice, 2026-12-30), so the filter is all that stands between speech and Anthropic. It was extended for phones, ID digits, dates and values as speech-to-text writes them, and tested on typed stand-ins, not on real recordings.
 - Claude holds a free conversation with four read-only tools: find frames, check stock, this store's transfer requests, and show buttons. It gets catalog, stock counts, branch names and task status, no customer data. It cannot open a task, move a frame or send anything; those stay buttons. Daily limit 300 calls, at most 6 for one message.
 - Its answer is free text shown to staff and is **not checked by code**. A wrong or clinical sentence is prevented only by instructions to the model. Stock on the buttons comes from the system.
 - Earlier lines of the chat go with each message, after the same removal.
@@ -68,4 +68,4 @@ The admin area was added later too (tests in `tests/test_admin.py`, no security 
 5. The model provider's data terms (training, retention, region) confirmed in writing.
 6. A lawyer on consent wording, database registration and the security level; an external penetration test.
 7. Meta approval of the templates.
-8. A security review of the webhook, the order chat, the transfer agent and audio upload.
+8. A security review of the webhook, the order chat, the transfer agent, audio recording and upload, and the admin area.

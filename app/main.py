@@ -49,6 +49,7 @@ VOICE_PROBLEMS = {
     "failed": "התמלול נכשל. כתבו את ההודעה.",
     "unavailable": "תמלול הקלטות לא זמין. כתבו את ההודעה.",
 }
+VOICE_CUT = "ההקלטה ארוכה מדי: בתיבה מופיעה רק ההתחלה. בדקו והשלימו לפני השליחה."
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 # Who may open what. A path that is not listed here is refused (R-55).
@@ -247,9 +248,12 @@ def create_app(db_path: Path, codes: dict | None = None, as_of: date | None = No
             response = HTMLResponse(f"<p dir='rtl'>{message}</p>", status_code=413)
         else:
             response = await call_next(request)
+        # Scripts: our own files only, never inline (the recording button, R-53). No
+        # connect-src, so a script can send data only through a form to this app.
         response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; form-action 'self';"
+            "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self';"
             " base-uri 'none'; frame-ancestors 'none'")
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
@@ -324,7 +328,7 @@ def create_app(db_path: Path, codes: dict | None = None, as_of: date | None = No
             "error": ERRORS.get(error, ""), "typed": typed or {}, "reasons": REASONS,
             "blocked_reasons": BLOCKED, "left_out_labels": LEFT_OUT,
             "approved_by_meta": templates.META_APPROVED or mode == "live",
-            "simulated_model": adapter.model == "fake",
+            "simulated_model": "fake" in (data["drafted_by"] or {adapter.model}),
             "whatsapp_mode": mode,
         }, status_code=status)
 
@@ -501,6 +505,7 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
             "store_name": name, "csrf": user["csrf"],
             "agent_mode": "claude" if claude else "rules", "voice_available": voice is not None,
             "chat": talk["chat"], "message": message, "result": found,
+            "max_message": transfers.MAX_MESSAGE,
             "samples": [{"text": text} for text in transfers.SAMPLES],
             "incoming": incoming, "outgoing": outgoing,
             "waiting_count": sum(t["status"] == "waiting" for t in incoming)})
@@ -553,8 +558,11 @@ def add_transfers(app: FastAPI, pages, database, session, claude, voice) -> None
                 problem = "failed"
         if problem:
             say(user, "agent", VOICE_PROBLEMS[problem])
-        else:                               # for the employee to check before sending
-            state(user)["message"] = transfers.numerals(text)[:transfers.MAX_MESSAGE]
+        else:               # record.js sends a mic recording on; an uploaded file waits (R-53)
+            text = transfers.numerals(text)
+            if len(text) > transfers.MAX_MESSAGE:           # never cut without saying so
+                say(user, "agent", VOICE_CUT)
+            state(user)["message"] = text[:transfers.MAX_MESSAGE]
         return back()
 
     @app.post("/transfers/reset")
@@ -665,7 +673,9 @@ def main(argv: list | None = None) -> int:
         importer.fill_inventory(conn, args.data)
         admin_code = users.ensure_admin(conn)
         stores = conn.execute("SELECT store_id, name FROM stores ORDER BY store_id").fetchall()
-        adapter = drafting.ClaudeAdapter() if args.real else drafting.FakeAdapter()
+        # Docker has no command line to add --real to: .env can switch it on.
+        real = args.real or os.environ.get("CLEAR_OPTICS_REAL_DRAFTS") == "1"
+        adapter = drafting.ClaudeAdapter() if real else drafting.FakeAdapter()
     except (importer.ImportAborted, drafting.AdapterMisconfigured) as error:
         print(error, file=sys.stderr)
         return 1
@@ -686,6 +696,8 @@ def main(argv: list | None = None) -> int:
         print("WhatsApp TEST MODE: approved messages go to WHATSAPP_TEST_RECIPIENT only.")
     if config.mode == "live":
         print("WhatsApp LIVE MODE: approved messages go to real customers.")
+    if real:
+        print("Renewal sentences: Claude writes them when a list is first opened. Billed.")
     if config.webhook:
         print("Incoming WhatsApp messages: /webhook/whatsapp (needs a public HTTPS address).")
         if config.sender:

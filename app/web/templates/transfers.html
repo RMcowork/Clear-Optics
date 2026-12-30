@@ -67,8 +67,29 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if message %}<p class="notice" role="status">בדקו את הנוסח, תקנו אם צריך, ושלחו.</p>{% endif %}
     <label for="message">הודעה לסוכן</label>
-    <textarea id="message" name="message" rows="3" maxlength="500" required>{{ message }}</textarea>
-    <button class="primary" type="submit">שליחה</button>
+    <textarea id="message" name="message" rows="3" maxlength="{{ max_message }}" required>{{ message }}</textarea>
+    <div class="send-row">
+      <button class="primary" type="submit" id="send">שליחה</button>
+      {% if voice_available %}
+      {# Shown by record.js, and only where the browser can record. #}
+      <button type="button" id="mic" class="mic" aria-label="הקלטת הודעה קולית" hidden>
+        <svg class="mic-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>
+        </svg>
+        <svg class="stop-icon" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12" rx="2"/>
+        </svg>
+      </button>
+      {% endif %}
+    </div>
+    {% if voice_available %}
+    <p id="mic-hint" class="meta" hidden>החזיקו את המיקרופון ודברו. בשחרור ההודעה נשלחת.</p>
+    <div id="recorder" class="recorder" hidden>
+      <p id="record-status" role="status"></p>
+      <bdi id="record-time" dir="ltr" hidden></bdi>
+      <button type="button" id="record-cancel" class="link" hidden>ביטול</button>
+    </div>
+    {% endif %}
 
     {# After the text box on purpose: the last "message" value in a form wins. #}
     {% if samples %}
@@ -84,13 +105,17 @@
   </form>
 
   {% if voice_available %}
-  <form method="post" action="/transfers/voice#latest" enctype="multipart/form-data" class="card">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="audio">או העלאת הודעה קולית</label>
-    <input id="audio" name="audio" type="file" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav" required>
-    <p class="meta">התמלול יופיע בתיבה למעלה, לבדיקה לפני השליחה. זה יכול לקחת כמה שניות. עד 5MB.</p>
-    <button type="submit">תמלול ההקלטה</button>
-  </form>
+  <details class="card">
+    <summary>או העלאת קובץ קול</summary>
+    <form id="voice-form" method="post" action="/transfers/voice#latest" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="audio">הודעה קולית מהמכשיר</label>
+      <input id="audio" name="audio" type="file" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" required>
+      <p class="meta">התמלול יופיע בתיבה למעלה, לבדיקה לפני השליחה. זה יכול לקחת כמה שניות. עד 5MB.</p>
+      <button type="submit">תמלול ההקלטה</button>
+    </form>
+  </details>
+  <script src="/static/record.js" defer></script>
   {% else %}
   <p class="meta">תמלול הקלטות לא זמין כרגע. אפשר להכתיב בעזרת המיקרופון שבמקלדת.</p>
   {% endif %}

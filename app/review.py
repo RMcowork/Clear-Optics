@@ -202,6 +202,7 @@ def view(conn, store_id: str, as_of: date, sender=None) -> dict:
         "today": as_of.isoformat(),
         "items": items,
         "left_out": json.loads(saved["left_out"]) if saved else {},
+        "drafted_by": {r["model"] for r in rows},
         "counts": Counter(i.status for i in items),
     }
 

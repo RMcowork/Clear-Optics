@@ -27,6 +27,8 @@ services:
       WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
       # Transfer agent: a key turns Claude on (billed). Empty: fixed rules.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # 1: renewal sentences from Claude (billed). Empty: fixed stand-in.
+      CLEAR_OPTICS_REAL_DRAFTS: ${CLEAR_OPTICS_REAL_DRAFTS:-}
       WHISPER_MODEL: ${WHISPER_MODEL:-}
     volumes:
       - var:/srv/var

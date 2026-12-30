@@ -112,6 +112,18 @@ button.link { width: auto; border: 0; background: none; color: var(--brand); }
 label { display: block; margin: 10px 0 4px; font-weight: 600; }
 textarea { resize: vertical; margin-bottom: 8px; }
 form.card button.primary { margin-top: 14px; }
+[hidden] { display: none !important; }
+.send-row { display: flex; gap: 8px; margin-top: 14px; }
+form.card .send-row button.primary { flex: 1; margin-top: 0; }
+button.mic { flex: none; display: grid; place-items: center; width: 56px; min-height: 56px; border-radius: 999px; color: var(--brand); border-color: var(--brand); }
+button.mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button.mic .stop-icon, button.mic.recording .mic-icon { display: none; }
+button.mic.recording { background: var(--bad-ink); border-color: var(--bad-ink); color: #fff; }
+button.mic.recording .stop-icon { display: block; }
+button:disabled { opacity: .55; cursor: default; }
+.recorder { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; }
+.recorder p { flex: 1 1 100%; margin: 8px 0 0; font-weight: 600; }
+.recorder button.link { min-height: 48px; }
 details { margin-top: 8px; }
 summary { color: var(--brand); padding: 10px 0; cursor: pointer; }
 ul { list-style: none; padding: 0; margin: 8px 0 0; }

@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 from app import review
 
-MAX_MESSAGE = 500
+MAX_MESSAGE = 1200      # room for a minute of speech (R-53)
 MAX_CANDIDATES = 12
 
 COLOR_FORMS = {
@@ -267,15 +267,28 @@ def _options(field: str, request: Request, catalog: Catalog) -> str:
 _WHATSAPP_PREFIX = re.compile(
     r"^\s*\[?\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?,? \d{1,2}:\d{2}(?::\d{2})?\]?\s*-?\s*[^:\n]{1,40}:",
     re.MULTILINE)
+# A recording is sent without the employee reading it first, so these also cover
+# how speech-to-text writes things: commas, "מאות", month names, words for values.
+_GAP = r"(?:[\s\-.,()]|מאות|מאתיים|אלף|[והבל](?=-?\d))"       # between the digits of a phone
+_HALF = r"(?:וחצי|ורבע|נקודה\s*\d{1,2}|,\s*(?:00|25|50|75)(?!\d))"
+_MONTH = "(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)"
+_DAY = r"(?:\d{1,2}|[והבל]{0,2}(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שביעי|שמיני|תשיעי|עשירי))"
 _PRIVATE = (
     re.compile(r"\S+@\S+"),
-    re.compile(r"\+\d(?:[\s\-.()]*\d){6,14}"),                  # international number
-    re.compile(r"(?<!\d)0(?:[\s\-.()]*\d){7,9}(?!\d)"),         # local number
+    re.compile(rf"\+\d(?:{_GAP}*\d){{6,14}}"),                  # international number
+    re.compile(rf"(?<!\d)0(?:{_GAP}*\d){{7,9}}(?!\d)"),         # local number
     re.compile(r"\d{7,}"),
+    re.compile(r"(?<!\d)\d(?!\d)(?:[\s\-.,]+\d(?!\d)){6,}"),      # digits read one by one
     re.compile(r"(?<!\d)\d{1,2}[./]\d{1,2}[./]\d{2,4}(?!\d)"),  # date
+    re.compile(rf"(?<![א-ת\d])(?:[והבל]-?)?{_DAY}\s*[בל]-?{_MONTH}(?![א-ת])"
+               r"(?:,?\s*(?:(?:19|20)\d\d|ב?אלף(?:[\s\-]|מאות|ו|\d)*))?"),
+    re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)"),                    # a year
+    re.compile(r"(?<![א-ת])[והבל]{0,2}(?:[צס]י?לינדר|ספרה|ספירה|ציר|אדיציה|עין\s*(?:ימין|שמאל))"
+               rf"\s*:?\s*(?:(?:מינוס|פלוס|[+\-−])\s*)?\d+(?:\s*{_HALF}|\s+\d{{1,3}}(?!\d))*"),
     re.compile(r"[+\-−]?\s?(?<!\d)\d{1,2}[.,]\d{1,2}(?!\d)"),   # prescription-like value
     re.compile(r"(?<![א-ת\d])[+\-−][0-2]?\d(?!\d)"),            # signed, too small to be a size
-    re.compile(r"(?:מינוס|פלוס)\s*\d+(?:\s*(?:נקודה\s*\d+|וחצי|ורבע))?"),      # a value, spoken
+    re.compile(rf"(?:מינוס|פלוס)\s*(?:\d+(?:\s*{_HALF})?|חצי|רבע|שלושת רבעי)"),  # spoken
+    re.compile(r"(?<!\d)\d{1,2}\s*(?:וחצי|ורבע|נקודה\s*\d{1,2})(?![א-ת])"),
 )
 
 

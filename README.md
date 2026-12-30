@@ -32,7 +32,7 @@ The first start prints the admin's code, once. Open <http://127.0.0.1:8000> and 
 - The database and action log are kept between runs. `docker compose down -v` deletes them.
 - Started with `-d`? Read the admin code with `docker compose logs app`.
 - Tests: `docker compose run --rm app python -m unittest discover -s tests`
-- Drafts are always simulated in the container. The transfer agent calls Claude (billed) only if `ANTHROPIC_API_KEY` is set in `.env` or your shell.
+- Drafts are simulated unless `CLEAR_OPTICS_REAL_DRAFTS=1` (see [Drafts from Claude](#drafts-from-claude-optional-costs-money)). The transfer agent calls Claude (billed) only if `ANTHROPIC_API_KEY` is set in `.env` or your shell.
 
 ### With Python
 
@@ -138,7 +138,11 @@ python3 evals/run_evals.py --generate --real
 python3 -m app.main --as-of 2026-12-29 --real --db var/real.db
 ```
 
-Use a new database (`var/real.db`), because a saved weekly list is not drafted again. The model is `claude-sonnet-5-6`; set `CLEAR_OPTICS_MODEL` to change it. **This path has so far run only against a test stand-in, never against the real service.**
+Use a new database (`var/real.db`), because a saved weekly list is not drafted again. The model is `claude-sonnet-5-6`; set `CLEAR_OPTICS_MODEL` to change it.
+
+With Docker, set `ANTHROPIC_API_KEY` and `CLEAR_OPTICS_REAL_DRAFTS=1` in `.env`, then `docker compose up --build -d`. Lists already opened keep their sentences: delete the database first (`docker compose exec app sh -c 'rm -f var/clear_optics.db*'`, then `docker compose restart app`; this also deletes users and the log).
+
+**Tried against the real service once** (2026-12-30): 24 of 24 sample sentences passed the checks. Reading them showed plural address and a repeated branch name, so the instruction to the model was changed; then 16 of 16 drafts for two branches passed, in the singular, about 5 US cents. That is not a measure of how often it writes something unsuitable.
 
 ## Frame transfer agent (request 3)
 
@@ -164,7 +168,7 @@ python3 evals/run_evals.py --transfers --real   # Claude, scores the buttons onl
 
 The fixed rules were written after reading those messages, so 30/30 is **not** a measure of how they do on new ones. Numbers written as words (`חמישים וארבע`) are read as digits; an unknown colour or a misspelled brand with no model number gets a question. "Not" is understood only right before the value (`לא כסף`); other phrasings can be read the wrong way round, so the employee checks the frame name on the screen before pressing a branch.
 
-**Voice notes (optional).** Speech is turned into text on your computer with faster-whisper, and the text waits in the box for you to check. Until it is set up, the page says voice is unavailable. The `small` model can misspell brand names, so check the text. It was tried with a computer-made Hebrew voice only, not with people speaking in a store.
+**Voice notes (optional).** Press the microphone to record up to 60 seconds (or upload a file). The speech is turned into text on your computer with faster-whisper. **A microphone recording is sent to the agent as soon as you finish, without a check**; an uploaded file waits in the box for you to check. A one-minute note can take about half a minute. The microphone works only on `127.0.0.1`/`localhost` or over HTTPS. Until it is set up, the page says voice is unavailable. The `small` model can misspell brand names, so read what was understood. It was tried with a computer-made Hebrew voice only, not with people speaking in a store.
 
 With Python:
 
@@ -185,7 +189,7 @@ The model is `small` unless `WHISPER_MODEL` says otherwise. Recordings up to 5 M
 
 Limits:
 
-- The removal before Claude is pattern matching. A name that is not in the customer file, or a prescription value said without a sign or the word מינוס or פלוס, would still reach it. The page asks staff not to write customer names.
+- The removal before Claude is pattern matching. A name that is not in the customer file, or a prescription value given as a bare number without a sign, a word such as מינוס or צילינדר, or a fraction, would still reach it. A microphone recording is sent without anyone reading it first, so this is the only filter for what is said aloud, and a name the speech model spells differently gets past it. The page asks staff not to write or say customer names.
 - Only a manager of the sending branch can confirm; a seller cannot.
 - The listed stock is inaccurate at colour and size level, which is why the sending branch must confirm.
 - A transfer is not tracked after confirmation (shipping, arrival, cancelling).
@@ -270,6 +274,7 @@ exported CSV files → validation → who is due (rules in code) → a sentence 
 - Exam reminders after 24 months, lens reminders around the day supply runs out, limits on how often.
 - A 15% control group, so the effect can be measured.
 - A suggested exam time from that store's free calendar slots.
+- Before approving, the manager can edit the sentence, pick another fixed wording, another free time or none.
 - A manager sees only their own store's list, log and handoffs. A second tap does not send twice.
 - The model never gets a name, phone, date or prescription. Prescriptions are not even loaded.
 
@@ -288,15 +293,14 @@ Request 2 runs as a simulated chat and request 3 as an internal chat (see above)
 |---|---|
 | Comax, appointment calendar, lab file | CSV files in a layout we invented |
 | WhatsApp | Nothing is sent unless `.env` says so; test and live modes are built but never run against Meta. Templates are **not approved by Meta** |
-| Claude | Drafts: a stand-in unless you pass `--real`. Transfers: fixed rules unless a key is set |
+| Claude | Drafts: a stand-in unless you pass `--real` or switch it on in `.env`. Transfers: fixed rules unless a key is set |
 
 **Known limits**
 - **The sentence checks are a first filter, not a safety net.** On new sentences they missed 8 of 10 unsafe ones. The manager's approval is the real control.
 - Demo login only: no HTTPS, sessions in memory (a restart signs everyone out), and anyone who reaches the login page can lock a shop's (or the admin's) sign-in for a minute.
-- The webhook has not been through a security review ([docs/security-check.md](docs/security-check.md) predates it).
+- The webhook, order chat, transfer agent, mic recording and admin area have not been through a security review ([docs/security-check.md](docs/security-check.md) predates them).
 - A suggested time is not reserved, so lists from different weeks could offer it again. A time the manager picks can also be on another customer's card.
 - Lists and logs are never deleted; the database is not encrypted.
-- With `--real` on a database whose list already exists, the old simulated sentences stay but the "simulated" notice disappears.
 - The limit of 40 per store is exercised only by tests; the sample lists have 4 to 9.
 
 Details: [docs/security-check.md](docs/security-check.md).
@@ -330,11 +334,30 @@ Everything in `data/` is invented: 150 customers, 60 open lab orders, 120 frames
 | `docs/checklist.md` | Each requirement and where it is met |
 | `PROJECT_STATUS.md` | Handoff notes for the next work session |
 
-## AI tools used
+## What was used
+
+### Libraries, tools and services
+
+| What | For |
+|---|---|
+| Python 3.13, with SQLite and `unittest` from its standard library | The application, database and tests |
+| FastAPI 0.170.1, Starlette 1.11.2, Uvicorn 0.58.0 | Web server |
+| Jinja2 3.1.6, python-multipart 0.0.37 | Hebrew pages and file upload |
+| `anthropic` 2.25.0 (Claude SDK) | Drafts and the transfer chat |
+| faster-whisper 1.2.1 and `av` below 19, optional | Speech to text on your computer |
+| Node.js, optional | Only the tests of the recording script |
+| Docker with Compose, image `python:3.13-slim` | Running the demo |
+| Git and GitHub | The repository |
+| WhatsApp Cloud API (Meta) | Code written from its documentation, never connected |
+
+Page styles, icons and the recording script are written for this project: no front-end framework.
+
+### AI tools used
 
 - **Claude Code** in the Claude desktop app, mainly with **Claude Sonnet 5.6**: analysis, documents, sample-data generator, code, tests and reviews.
 - **Claude Haiku 5.5**: a few helper calls inside Claude Code.
 - Claude Code's web search and page reading (Comax and WhatsApp pricing research) and the Claude API documentation.
+- graphify, a Claude Code skill, to map the code (its output is not in the repository).
 - Inside the product: Claude, for one sentence per message and, with a key, for the transfer chat (see above).
 - Inside the product, optional: a Whisper speech model through faster-whisper.
 

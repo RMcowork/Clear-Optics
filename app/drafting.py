@@ -27,6 +27,8 @@ DAILY_CALL_LIMIT = 500       # spending guard, per model
 
 SYSTEM_PROMPT = """You write one short sentence in Hebrew that a neighbourhood optics store adds to a reminder sent to a past customer.
 The sentence is warm, plain, gender-neutral and at most 100 characters.
+The message already greets the customer and names the store: do not mention the store or its city.
+Address the one customer in the singular (לך, אותך, שלך), never in the plural (לכם, אתכם). No emoji.
 Never mention eyesight, eyes, health, prescriptions, lens types, treatments, numbers, prices, discounts, gifts, links, people's names, dates or how much time has passed.
 Use only the details you are given. Name no brand other than frame_brand.
 When the reminder is about contact lenses, do not mention glasses or frames.

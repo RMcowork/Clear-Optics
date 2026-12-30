@@ -50,6 +50,10 @@ class TheList(ReviewTest):
         for item in self.items():
             self.assertEqual((item.status, self.sent(item.customer_id)), ("pending", 0))
 
+    def test_the_view_says_who_wrote_the_saved_sentences(self):
+        self.assertEqual(review.view(self.conn, "S01", AS_OF)["drafted_by"], {"fake"})
+        self.assertEqual(review.view(self.conn, "S02", AS_OF)["drafted_by"], set())
+
     def test_list_is_saved_and_does_not_change_after_a_send(self):
         before = [(i.item_id, i.message) for i in self.items()[1:]]
         self.approve(self.items()[0])

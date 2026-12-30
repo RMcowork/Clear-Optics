@@ -550,7 +550,7 @@ class OverHttp(unittest.TestCase):
 
 @unittest.skipUnless(HAS_WEB, "web packages are not installed")
 class Startup(unittest.TestCase):
-    def run_main(self, text):
+    def run_main(self, text: str, environ=None):
         import contextlib
         from unittest import mock
 
@@ -560,7 +560,7 @@ class Startup(unittest.TestCase):
             env = Path(folder) / ".env"
             env.write_text(text, encoding="utf-8")
             errors, served = io.StringIO(), mock.Mock()
-            with mock.patch.dict("os.environ", {}, clear=True), \
+            with mock.patch.dict("os.environ", environ or {}, clear=True), \
                     mock.patch("uvicorn.run", served), \
                     contextlib.redirect_stderr(errors), \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -579,6 +579,17 @@ class Startup(unittest.TestCase):
             "".join(f"{k}={v}\n" for k, v in HOOK.items()).replace("=S01", "=S99"))
         self.assertEqual((code, served), (1, False))
         self.assertIn("WHATSAPP_FALLBACK_STORE", errors)
+
+    def test_real_drafts_are_off_unless_switched_on(self):
+        from unittest import mock
+
+        from app import drafting
+        for value, calls in ((None, 0), ("", 0), ("0", 0), ("1", 1)):
+            with mock.patch.object(drafting, "ClaudeAdapter",
+                                   return_value=drafting.FakeAdapter()) as claude:
+                code = self.run_main("", {} if value is None
+                                     else {"CLEAR_OPTICS_REAL_DRAFTS": value})[0]
+            self.assertEqual((code, claude.call_count), (0, calls), value)
 
     def test_empty_settings_start_the_simulated_app(self):
         self.assertEqual(self.run_main("WHATSAPP_MODE=\nWHATSAPP_TOKEN=\n"), (0, "", True))

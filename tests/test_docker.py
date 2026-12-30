@@ -37,7 +37,7 @@ class Docker(unittest.TestCase):
                             for line in lines("Dockerfile")))
 
     def test_settings_and_secrets_come_from_the_environment_only(self):
-        secret = re.compile(r"^(WHATSAPP_\w+|ANTHROPIC_API_KEY|WHISPER_MODEL):")
+        secret = re.compile(r"^(WHATSAPP_\w+|ANTHROPIC_API_KEY|CLEAR_OPTICS_REAL_DRAFTS|WHISPER_MODEL):")
         passed = [line for line in lines("compose.yaml") if secret.match(line)]
         for line in passed:       # taken from .env or the shell, never written here
             name = line.split(":")[0]

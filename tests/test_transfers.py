@@ -170,6 +170,24 @@ class Privacy(Base):
                   "מרשם מינוס שתיים וחצי")
         self.assertEqual(transfers.scrub(transfers.numerals(spoken)), "צוקית 102, טלפון , מרשם")
 
+    def test_more_ways_speech_is_written_are_removed(self):
+        for said, left in [
+                ("טלפון 050, 123, 4567", "טלפון"),
+                ("טלפון אפס חמישים, חמש מאות ארבעים ושלוש, עשרים ואחת", "טלפון"),
+                ("תעודת זהות שלוש אחת שתיים ארבע חמש שש שבע שמונה תשע", "תעודת זהות"),
+                ("מינוס חצי בשתי העיניים", "בשתי העיניים"),
+                ("שתיים וחצי בשתי העיניים", "בשתי העיניים"),
+                ("צילינדר אפס שבעים וחמש, ציר מאה ושמונים", ","),
+                ("ספרה שלוש בעין ימין", "בעין ימין"),
+                ("נולד בחמישה במרץ 1980", "נולד"),
+                ("נולדה בחמישי במרץ", "נולדה")]:
+            self.assertEqual(transfers.scrub(transfers.numerals(said)), left, said)
+
+    def test_frames_and_sizes_are_never_removed(self):
+        labels = [frame["label"] for frame in self.catalog.frames]
+        for text in labels + ["דוכיפת 113, 54, ויש גם 110 ו-52", "חסרות לנו 2 מסגרות של 102"]:
+            self.assertEqual(transfers.scrub(text), text)
+
     def test_nothing_needed_is_lost_from_the_sample_messages(self):
         names = transfers.customer_names(self.conn, self.catalog)
         for row in messages():
@@ -439,6 +457,17 @@ class Web(unittest.TestCase):
         self.assertIn(">צוקית 102 כסף 54</textarea>", html)
         self.assertNotIn("מצאתי", html)
         self.assertNotIn(">צוקית 102 כסף 54</textarea>", self.page(self.a))
+
+    def test_a_long_voice_note_is_cut_and_the_employee_is_told(self):
+        from app import main
+        self.voice.text = "א" * transfers.MAX_MESSAGE
+        self.upload(self.a, b"x")
+        self.assertNotIn(main.VOICE_CUT, self.page(self.a))
+        self.voice.text = "א" * (transfers.MAX_MESSAGE + 1)
+        self.upload(self.a, b"x")
+        html = self.page(self.a)
+        self.assertIn(main.VOICE_CUT, html)
+        self.assertIn(">" + "א" * transfers.MAX_MESSAGE + "</textarea>", html)
 
     def test_voice_problems(self):
         self.voice.text = None

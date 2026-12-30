@@ -7,7 +7,7 @@ Status on 2026-12-29. **Done** = there is evidence in the repo. **Partial** = so
 | Item | Status | Evidence, and what is missing |
 |---|---|---|
 | Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.3 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
-| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All three are pushed; a fresh clone passed the tests. The admin area and user levels (our design) are not pushed yet |
+| GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All three are pushed; a fresh clone passed the tests. That includes the admin area and user levels (our design) |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |
 | Demo video, up to 5 minutes | Open | Script for all three requests and the admin screens in [demo-script.md](demo-script.md) (planned 4:50, not timed aloud); the owner records |

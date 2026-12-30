@@ -1,16 +1,21 @@
 """Subtask 4: templates, drafting and output validation. No network is used."""
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import db, drafting, eligibility, importer, templates  # noqa: E402
+from app import db, drafting, eligibility, importer, templates, voice  # noqa: E402
+from evals import run_evals  # noqa: E402
 from app.slots import Slot  # noqa: E402
 
 AS_OF = date(2026, 12, 29)
@@ -220,6 +225,87 @@ class WhatLeavesForTheModel(Database):
         for client in [stub_client([], stop_reason="refusal"), stub_client([], text="not json")]:
             with self.assertRaises(drafting.BadOutput):
                 drafting.ClaudeAdapter(client=client).generate(GLASSES)
+
+
+def fake_sdk(made: list, requests: list):
+    """Stands in for the anthropic package: no network, records what it was given."""
+    class Client:
+        def __init__(self, **given):
+            made.append(given)
+            self.beta = stub_client(requests).beta
+
+    errors = {name: type(name, (Exception,), {}) for name in (
+        "AuthenticationError", "PermissionDeniedError", "NotFoundError", "BadRequestError",
+        "APIConnectionError", "APIStatusError")}
+    return SimpleNamespace(Anthropic=Client, **errors)
+
+
+class SettingsFromTheEnvFile(unittest.TestCase):
+    """Outside Docker nothing loads .env for us. Every test names its own file."""
+
+    FILE = ("ANTHROPIC_API_KEY=made-up-from-file\nCLEAR_OPTICS_MODEL=claude-from-file\n"
+            "WHISPER_MODEL=tiny\n")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.env = self.folder / ".env"
+        self.env.write_text(self.FILE, encoding="utf-8")
+        self.made, self.requests = [], []
+
+    def run_quietly(self, main, args, environ=None):
+        with mock.patch.dict("os.environ", environ or {}, clear=True), \
+                mock.patch.dict(sys.modules, {"anthropic": fake_sdk(self.made, self.requests)}), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            return main([*args, "--env-file", str(self.env)])
+
+    def drafted_with(self, environ=None):
+        conn = db.connect(self.folder / "drafts.db")
+        self.addCleanup(conn.close)
+        importer.import_data(conn, ROOT / "data", AS_OF)
+        code = self.run_quietly(drafting.main, ["--db", str(self.folder / "drafts.db"),
+                                                "--as-of", str(AS_OF), "--store", "S01",
+                                                "--real"], environ)
+        self.assertEqual(code, 0)
+        return self.made[-1]["api_key"], self.requests[-1]["model"]
+
+    def test_drafting_takes_the_key_and_model_from_the_file(self):
+        self.assertEqual(self.drafted_with(), ("made-up-from-file", "claude-from-file"))
+
+    def test_the_environment_wins_over_the_file(self):
+        given = {"ANTHROPIC_API_KEY": "made-up-from-env", "CLEAR_OPTICS_MODEL": "claude-from-env"}
+        self.assertEqual(self.drafted_with(given), ("made-up-from-env", "claude-from-env"))
+
+    def test_without_a_key_the_sdk_is_left_to_find_a_sign_in(self):
+        self.env.write_text("ANTHROPIC_API_KEY=\nCLEAR_OPTICS_MODEL=\n", encoding="utf-8")
+        self.assertEqual(self.drafted_with(), (None, drafting.DEFAULT_MODEL))
+
+    def test_an_empty_model_name_means_the_default(self):
+        for found in ({}, {"CLEAR_OPTICS_MODEL": ""}):
+            self.assertEqual(drafting.model_from(found), drafting.DEFAULT_MODEL)
+
+    def test_the_draft_eval_reads_the_file(self):
+        self.run_quietly(run_evals.main, ["--generate", "--real"])
+        self.assertEqual((self.made[0]["api_key"], self.requests[0]["model"]),
+                         ("made-up-from-file", "claude-from-file"))
+
+    def test_the_transfer_eval_reads_the_file(self):
+        with mock.patch.object(run_evals.agent, "TransferAgent", side_effect=ImportError) as chat:
+            self.run_quietly(run_evals.main, ["--transfers", "--real"])
+        chat.assert_called_once_with("made-up-from-file", model="claude-from-file")
+
+    def test_the_voice_download_reads_the_model_name_from_the_file(self):
+        fetched = []
+        utils = SimpleNamespace(download_model=lambda name, **_: fetched.append(name))
+        with mock.patch.object(voice, "find_spec", return_value=True), \
+                mock.patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(utils=utils),
+                                              "faster_whisper.utils": utils}):
+            for environ in ({}, {"WHISPER_MODEL": "base"}):
+                self.run_quietly(voice.main, ["--fetch", "--db", str(self.folder / "a.db")],
+                                 environ)
+        self.assertEqual(fetched, ["tiny", "base"])
 
 
 if __name__ == "__main__":

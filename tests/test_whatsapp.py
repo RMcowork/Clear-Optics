@@ -591,6 +591,22 @@ class Startup(unittest.TestCase):
                                      else {"CLEAR_OPTICS_REAL_DRAFTS": value})[0]
             self.assertEqual((code, claude.call_count), (0, calls), value)
 
+    def test_the_env_file_switches_real_drafts_on_and_the_environment_wins(self):
+        from unittest import mock
+
+        from app import agent, drafting
+        text = ("CLEAR_OPTICS_REAL_DRAFTS=1\nCLEAR_OPTICS_MODEL=claude-from-file\n"
+                "ANTHROPIC_API_KEY=made-up-key\n")
+        for environ, drafts in (({}, 1), ({"CLEAR_OPTICS_REAL_DRAFTS": "0"}, 0)):
+            with mock.patch.object(drafting, "ClaudeAdapter",
+                                   return_value=drafting.FakeAdapter()) as claude, \
+                    mock.patch.object(agent, "TransferAgent") as chat:
+                code = self.run_main(text, environ)[0]
+            self.assertEqual((code, claude.call_count), (0, drafts), environ)
+            chat.assert_called_once_with("made-up-key", model="claude-from-file")
+            if drafts:
+                claude.assert_called_once_with(model="claude-from-file", api_key="made-up-key")
+
     def test_empty_settings_start_the_simulated_app(self):
         self.assertEqual(self.run_main("WHATSAPP_MODE=\nWHATSAPP_TOKEN=\n"), (0, "", True))
 

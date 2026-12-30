@@ -6,7 +6,7 @@ Status on 2026-12-30. **Done** = there is evidence in the repo. **Partial** = so
 
 | Item | Status | Evidence, and what is missing |
 |---|---|---|
-| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.5 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
+| Full specification, course structure, with architecture, model and tool choice, monthly cost, risks, privacy, success measurement | Done | [spec.md](spec.md) 1.6 (Hebrew): diagnosis §1, one-page spec §2, 18 questions §3, stakeholders §4, process §5, architecture and models §6, cost §7, privacy §8, risks §9, measurement §12, price §13. The diagnosis score waits for interviews |
 | GitHub prototype, at least one request end to end | Done | [Public repository](https://github.com/RMcowork/Clear-Optics). The three requests run locally, see [README](../README.md). All work up to commit 02b7e22 is pushed (2026-12-30), including the mic button and the updated documents; a fresh anonymous clone passed 304 tests. |
 | README: run, what works, what does not, assumptions | Done | [README.md](../README.md) |
 | 90-day plan for all requests, with client needs per stage | Done | [rollout-90.md](rollout-90.md) |

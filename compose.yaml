@@ -29,6 +29,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # 1: renewal sentences from Claude (billed). Empty: fixed stand-in.
       CLEAR_OPTICS_REAL_DRAFTS: ${CLEAR_OPTICS_REAL_DRAFTS:-}
+      # Claude model. Empty: the app's default.
+      CLEAR_OPTICS_MODEL: ${CLEAR_OPTICS_MODEL:-}
       WHISPER_MODEL: ${WHISPER_MODEL:-}
     volumes:
       - var:/srv/var

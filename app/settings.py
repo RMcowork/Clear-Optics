@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
 
 def read(env_file: Path, environ, prefixes: tuple) -> dict:
     """Only names starting with one of `prefixes` are taken."""

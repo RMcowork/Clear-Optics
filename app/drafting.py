@@ -18,9 +18,18 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from app import db, eligibility, templates
+from app import db, eligibility, settings, templates
 
-MODEL = os.environ.get("CLEAR_OPTICS_MODEL", "claude-sonnet-5-6")
+DEFAULT_MODEL = "claude-sonnet-5-6"
+CLAUDE_SETTINGS = ("ANTHROPIC_API_KEY", "CLEAR_OPTICS_")    # names read from .env
+
+
+def model_from(found) -> str:
+    """An empty value means the default: compose.yaml passes an unset name as empty."""
+    return found.get("CLEAR_OPTICS_MODEL") or DEFAULT_MODEL
+
+
+MODEL = model_from(os.environ)   # .env is read by the entry points, never at import
 MAX_ATTEMPTS = 3             # R-22
 MAX_SENTENCE = 120
 DAILY_CALL_LIMIT = 500       # spending guard, per model
@@ -99,7 +108,7 @@ class FakeAdapter:
 class ClaudeAdapter:
     """Claude through the official SDK, with server-side refusal fallbacks."""
 
-    def __init__(self, client=None, model: str = MODEL):
+    def __init__(self, client=None, model: str = MODEL, api_key: str = ""):
         self.model = model
         self.client = client
         self._config_errors: tuple = ()
@@ -110,7 +119,8 @@ class ClaudeAdapter:
             except ImportError:
                 raise AdapterMisconfigured(
                     "The Claude SDK is not installed. Run: pip install anthropic") from None
-            self.client = anthropic.Anthropic(timeout=30.0)  # credentials from the environment
+            # No key: the SDK looks for one in the environment, or a browser sign-in.
+            self.client = anthropic.Anthropic(api_key=api_key or None, timeout=30.0)
             self._config_errors = (anthropic.AuthenticationError, anthropic.PermissionDeniedError,
                                    anthropic.NotFoundError, anthropic.BadRequestError,
                                    TypeError)  # raised when there are no credentials
@@ -140,6 +150,11 @@ class ClaudeAdapter:
             return json.loads(texts[-1]), response.model
         except (IndexError, ValueError):
             raise BadOutput("not_json") from None
+
+
+def claude_from(found: dict) -> ClaudeAdapter:
+    """The adapter for settings read with settings.read."""
+    return ClaudeAdapter(model=model_from(found), api_key=found.get("ANTHROPIC_API_KEY", ""))
 
 
 # --- checking the output ------------------------------------------------------
@@ -285,6 +300,8 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--as-of", type=date.fromisoformat, default=date.today())
     parser.add_argument("--store", default="", help="one store, for example S01")
     parser.add_argument("--real", action="store_true", help="call Claude (costs money)")
+    parser.add_argument("--env-file", type=Path, default=settings.ENV_FILE,
+                        help="where the key and model name are read from")
     args = parser.parse_args(argv)
     if not args.db.exists():
         print(f"No database at {args.db}. Run: python3 -m app.importer", file=sys.stderr)
@@ -292,7 +309,8 @@ def main(argv: list | None = None) -> int:
 
     conn = db.connect(args.db)
     try:
-        adapter = ClaudeAdapter() if args.real else FakeAdapter()
+        adapter = (claude_from(settings.read(args.env_file, os.environ, CLAUDE_SETTINGS))
+                   if args.real else FakeAdapter())
         drafts = draft_lists(conn, args.as_of, adapter, args.store)
     except AdapterMisconfigured as error:
         print(f"Cannot call Claude: {error}", file=sys.stderr)

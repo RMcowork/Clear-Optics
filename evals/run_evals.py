@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -23,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import agent, db, drafting, eligibility, importer, transfers  # noqa: E402
+from app import agent, db, drafting, eligibility, importer, settings, transfers  # noqa: E402
 
 EVALS = ROOT / "evals"
 STORE = "אופטיקה צלול, סניף חיפה"
@@ -153,11 +154,17 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--transfers", action="store_true", help="score the transfer messages")
     parser.add_argument("--holdout", action="store_true", help="score holdout.json")
     parser.add_argument("--record", default="", metavar="NOTE", help="append to history.csv")
+    parser.add_argument("--env-file", type=Path, default=settings.ENV_FILE,
+                        help="with --real: where the key and model name are read from")
     args = parser.parse_args(argv)
+    found = (settings.read(args.env_file, os.environ, drafting.CLAUDE_SETTINGS)
+             if args.real else {})
 
     if args.transfers:
         try:
-            claude = agent.TransferAgent() if args.real else None
+            claude = (agent.TransferAgent(found.get("ANTHROPIC_API_KEY", ""),
+                                          model=drafting.model_from(found))
+                      if args.real else None)
         except ImportError:
             print("Install the SDK first: pip install anthropic", file=sys.stderr)
             return 1
@@ -177,7 +184,7 @@ def main(argv: list | None = None) -> int:
 
     if args.generate:
         try:
-            adapter = drafting.ClaudeAdapter() if args.real else drafting.FakeAdapter()
+            adapter = drafting.claude_from(found) if args.real else drafting.FakeAdapter()
             result = grade_generation(adapter, draft_inputs())
         except drafting.AdapterMisconfigured as error:
             print(f"Cannot call Claude: {error}", file=sys.stderr)

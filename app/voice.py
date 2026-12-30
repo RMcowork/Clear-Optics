@@ -17,6 +17,8 @@ import threading
 from importlib.util import find_spec
 from pathlib import Path
 
+from app import settings
+
 DEFAULT_MODEL = "small"
 MAX_AUDIO = 5 * 1024 * 1024
 
@@ -60,12 +62,15 @@ def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download the speech model once.")
     parser.add_argument("--fetch", action="store_true", required=True)
     parser.add_argument("--db", type=Path, default=Path("var/clear_optics.db"))
+    parser.add_argument("--env-file", type=Path, default=settings.ENV_FILE,
+                        help="where WHISPER_MODEL is read from")
     args = parser.parse_args(argv)
     if find_spec("faster_whisper") is None:
         print("Install it first: pip install -r requirements-voice.txt", file=sys.stderr)
         return 1
     from faster_whisper.utils import download_model
-    name = os.environ.get("WHISPER_MODEL") or DEFAULT_MODEL
+    found = settings.read(args.env_file, os.environ, ("WHISPER_",))
+    name = found.get("WHISPER_MODEL") or DEFAULT_MODEL
     folder = args.db.parent / "models"
     download_model(name, cache_dir=str(folder))
     print(f"Model '{name}' is in {folder}. Restart the app.")

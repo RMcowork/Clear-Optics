@@ -50,7 +50,7 @@ VOICE_PROBLEMS = {
     "unavailable": "תמלול הקלטות לא זמין. כתבו את ההודעה.",
 }
 VOICE_CUT = "ההקלטה ארוכה מדי: בתיבה מופיעה רק ההתחלה. בדקו והשלימו לפני השליחה."
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+ENV_FILE = settings.ENV_FILE
 
 # Who may open what. A path that is not listed here is refused (R-55).
 PUBLIC = ("/login", "/logout", "/static", "/webhook/whatsapp")
@@ -650,7 +650,7 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--real", action="store_true", help="draft with Claude (costs money)")
     parser.add_argument("--env-file", type=Path, default=ENV_FILE,
-                        help="where the WHATSAPP_ settings are read from")
+                        help="where the settings are read from")
     args = parser.parse_args(argv)
 
     try:
@@ -664,6 +664,8 @@ def main(argv: list | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
 
+    # Claude and voice settings: .env or the environment, which wins.
+    extra = settings.read(args.env_file, os.environ, (*drafting.CLAUDE_SETTINGS, "WHISPER_"))
     conn = db.connect(args.db)
     try:
         if not conn.execute("SELECT 1 FROM stores").fetchone():
@@ -673,9 +675,9 @@ def main(argv: list | None = None) -> int:
         importer.fill_inventory(conn, args.data)
         admin_code = users.ensure_admin(conn)
         stores = conn.execute("SELECT store_id, name FROM stores ORDER BY store_id").fetchall()
-        # Docker has no command line to add --real to: .env can switch it on.
-        real = args.real or os.environ.get("CLEAR_OPTICS_REAL_DRAFTS") == "1"
-        adapter = drafting.ClaudeAdapter() if real else drafting.FakeAdapter()
+        # Docker has no command line to add --real to: a setting switches it on.
+        real = args.real or extra.get("CLEAR_OPTICS_REAL_DRAFTS") == "1"
+        adapter = drafting.claude_from(extra) if real else drafting.FakeAdapter()
     except (importer.ImportAborted, drafting.AdapterMisconfigured) as error:
         print(error, file=sys.stderr)
         return 1
@@ -703,11 +705,11 @@ def main(argv: list | None = None) -> int:
         if config.sender:
             who = "customers" if config.mode == "live" else "the test phone only"
             print(f"Their questions are answered automatically with fixed texts ({who}).")
-    extra = settings.read(args.env_file, os.environ, ("ANTHROPIC_API_KEY", "WHISPER_"))
     claude = None
     if extra.get("ANTHROPIC_API_KEY"):
         try:
-            claude = agent.TransferAgent(extra["ANTHROPIC_API_KEY"])
+            claude = agent.TransferAgent(extra["ANTHROPIC_API_KEY"],
+                                         model=drafting.model_from(extra))
             print("Transfer agent: Claude holds the chat. Each message is billed.")
         except ImportError:
             print("ANTHROPIC_API_KEY is set but 'anthropic' is not installed: using rules.")

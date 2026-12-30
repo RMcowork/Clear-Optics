@@ -16,10 +16,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from app import admin, db, drafting, importer, review, transfers, users  # noqa: E402
+from app import db, drafting, importer, review, transfers, users  # noqa: E402
 
 AS_OF = date(2026, 12, 29)
 HAS_WEB = all(find_spec(name) for name in ("fastapi", "jinja2", "multipart"))
+HAS_FASTAPI = find_spec("fastapi") is not None
+if HAS_FASTAPI:                 # app.admin holds the routes, so importing it needs FastAPI
+    from app import admin
+needs_admin = unittest.skipUnless(HAS_FASTAPI, "web packages are not installed")
 
 
 class Base(unittest.TestCase):
@@ -142,6 +146,7 @@ class Overview(Base):
                          frame["frame_id"])
 
 
+@needs_admin
 class Shops(Base):
     def test_admin_changes_survive_a_new_import(self):
         new = admin.save_shop(self.conn, "test", None, "אופטיקה צלול, סניף אילת", "אילת", "420")
@@ -178,6 +183,7 @@ def exported(change=None) -> list:
     return [(name, io.BytesIO(text.encode())) for name, text in files.items()]
 
 
+@needs_admin
 class Upload(Base):
     def upload(self, files):
         admin.import_upload(self.conn, "test", files, self.tmp, AS_OF)
@@ -257,6 +263,7 @@ class Upload(Base):
         self.assertEqual(transfers.available(self.conn, frame, store), have - 1)
 
 
+@needs_admin
 class LabFile(Base):
     """The lab's file arrives daily and may be uploaded alone."""
 
@@ -353,6 +360,7 @@ def multipart(browser, url, csrf, files):
     return sent[0]["status"]
 
 
+@unittest.skipUnless(HAS_WEB, "web packages are not installed")
 class Web(Base):
     """One admin, a manager and a seller of S01, a manager of S02."""
 

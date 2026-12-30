@@ -140,6 +140,8 @@ python3 -m app.main --as-of 2026-12-29 --real --db var/real.db
 
 Use a new database (`var/real.db`), because a saved weekly list is not drafted again. The model is `claude-sonnet-5-6`; set `CLEAR_OPTICS_MODEL` to change it.
 
+`ANTHROPIC_API_KEY`, `CLEAR_OPTICS_MODEL` and `CLEAR_OPTICS_REAL_DRAFTS` can be set in `.env` or in your shell (the shell wins), with Python as with Docker. So with `CLEAR_OPTICS_REAL_DRAFTS=1` in `.env`, `python3 -m app.main` drafts with Claude, and bills, even without `--real`.
+
 With Docker, set `ANTHROPIC_API_KEY` and `CLEAR_OPTICS_REAL_DRAFTS=1` in `.env`, then `docker compose up --build -d`. Lists already opened keep their sentences: delete the database first (`docker compose exec app sh -c 'rm -f var/clear_optics.db*'`, then `docker compose restart app`; this also deletes users and the log).
 
 **Tried against the real service once** (2026-12-30): 24 of 24 sample sentences passed the checks. Reading them showed plural address and a repeated branch name, so the instruction to the model was changed; then 16 of 16 drafts for two branches passed, in the singular, about 5 US cents. That is not a measure of how often it writes something unsuitable.
@@ -185,7 +187,7 @@ docker compose exec app python -m app.voice --fetch
 docker compose restart app
 ```
 
-The model is `small` unless `WHISPER_MODEL` says otherwise. Recordings up to 5 MB; they are not kept.
+The model is `small` unless `WHISPER_MODEL` (in `.env` or your shell) says otherwise. Recordings up to 5 MB; they are not kept.
 
 Limits:
 
@@ -281,6 +283,22 @@ exported CSV files → validation → who is due (rules in code) → a sentence 
 Request 2 runs as a simulated chat and request 3 as an internal chat (see above). The rules are in [qa/business-rules.md](qa/business-rules.md).
 
 ## What does not work (yet)
+
+### By request: why, and how to close it
+
+| Request | Gap | Why | What is missing | How to solve |
+|---|---|---|---|---|
+| 1 | Nothing reaches the customer | No business WhatsApp account; the sample numbers are invented | Meta account and number, payment method, approved templates | [Client setup list](#client-setup-list): test on your own phone, submit templates, switch to `live` |
+| 1 | The sentence is not AI-written by default | So that nothing is billed without a decision | The decision, and a stronger check of the sentence | Set `CLEAR_OPTICS_REAL_DRAFTS=1`; add and measure a second check, or allow only pre-approved sentences |
+| 1 | Sample files instead of the client's data | No access to the client's systems | A real Comax and calendar export | Map its columns in the importer and export daily |
+| 2 | No answers on WhatsApp | The webhook was never run against Meta; the app has no public HTTPS address | Meta account, HTTPS hosting, verify token and app secret | Host it, expose only `/webhook/whatsapp`, test from your own phone first |
+| 2 | The lab file is loaded by hand | No automatic channel from the lab | A daily file | Scheduled import, and no answers from an old file |
+| 2 | Many wordings go to staff, who are not notified | A deliberately cautious word list | Real sample messages; a notification | Widen the list from the pilot; add the notification |
+| 3 | Claude's accuracy is unknown | Tried on a few messages; its text is not checked by code | A measurement and a stock check on the answer | Run the 30 samples and pilot messages; compare quantities and branches with stock |
+| 3 | Voice is unproven in a store | Tried with a computer-made voice only | Recordings of staff in a noisy shop | Test in two shops; use a larger model if needed |
+| 3 | Stock is inaccurate by colour and size | A limit of the Comax data | A count | Count before the pilot; keep the sending branch's confirmation |
+
+Before production, all three need HTTPS, encryption and backups, two-step sign-in for the admin, and a security review of the newer screens. The same table is in Hebrew in [the specification](docs/spec.md), section 10.
 
 **Not built**
 - A WhatsApp connection for request 2 that has been run against Meta, and transfer requests taken from a real WhatsApp group. The plan is in [docs/rollout-90.md](docs/rollout-90.md).

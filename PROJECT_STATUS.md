@@ -117,3 +117,5 @@ For integration after the pilot. The prototype and spec use exported CSV files.
 ## Repo
 https://github.com/RMcowork/Clear-Optics.git (public). `main` tracks `origin/main`.
 Local setup: `.git` was initialized without sample hooks because the sandbox blocks them.
+
+- PDFs (2026-12-31): `docs/pdf/spec.pdf` and `docs/pdf/rollout-90.pdf`, printed from spec 1.7 and rollout 1.2. They do not update by themselves: rebuild them after editing either document.
